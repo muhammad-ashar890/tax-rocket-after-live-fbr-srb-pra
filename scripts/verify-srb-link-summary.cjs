@@ -1,0 +1,20 @@
+/* Synthetic pure-function tests of review-only link summaries. */
+const assert = require('node:assert/strict');
+const {load} = require('./lib/sales-tax-test-kit.cjs');
+const {srbPurchaseSnapshot} = load('lib/sales-tax/srb/bank-intelligence.ts');
+const {summarizeSrbInvoiceLinks} = load('lib/sales-tax/srb/invoice-link-summary.ts');
+const p = {id:'p1',docType:'PI',docNo:'INV',docDate:'2026-08-01',supplierNtn:'123',supplierName:'Supplier',valueExclTax:1000,salesTax:200,stWithheldAsAgent:100};
+const snap = srbPurchaseSnapshot(p);
+const l = (overrides={}) => ({id:'a',purchaseId:'p1',purchaseSnapshot:snap,amountPaisa:10,...overrides});
+const u = (filingId, month, allocations) => ({filingId,filing:{periodYear:2026,periodMonth:month,status:'DRAFT'},grid:[{id:'s',bankName:'Bank',accountLabel:'Account',fileName:'statement.csv',rows:[{date:'2026-09-01',allocations}]}]});
+const uploads = [u('aug',8,[l()]), u('sept',9,[l({purchaseFilingId:'aug',purchaseSnapshot:'old',amountPaisa:20}),l({purchaseId:'other'})]), u('oct',10,[l({purchaseFilingId:'other'})])];
+let result = summarizeSrbInvoiceLinks(uploads,'aug',p);
+assert.equal(result.totalPaisa,30); assert.equal(result.linkCount,2); assert.equal(result.staleCount,1);
+assert.deepEqual(result.items.map(i=>i.period),['2026-09','2026-08']);
+assert.equal(result.incomplete,false); assert.equal(result.truncated,false);
+const invalid = [u('aug',8,[l(),l({amountPaisa:-1}),l({amountPaisa:Number.MAX_SAFE_INTEGER}),null]), {filingId:'bad',filing:{periodYear:2026,periodMonth:7,status:'DRAFT'},grid:{}}];
+result = summarizeSrbInvoiceLinks(invalid,'aug',p);
+assert.equal(result.totalPaisa,10); assert.equal(result.linkCount,1); assert.equal(result.incomplete,true);
+result = summarizeSrbInvoiceLinks([u('aug',8,Array.from({length:101},()=>l()))],'aug',p);
+assert.equal(result.totalPaisa,1010); assert.equal(result.linkCount,101); assert.equal(result.items.length,100); assert.equal(result.truncated,true);
+console.log('SRB invoice link summary checks passed: legacy and cross-month links, stale, malformed and truncation.');

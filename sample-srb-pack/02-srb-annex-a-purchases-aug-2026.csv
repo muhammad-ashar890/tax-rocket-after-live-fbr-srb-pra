@@ -1,0 +1,2 @@
+﻿docType,docNo,docDate,supplierNtn,supplierName,supplierType,kind,cpc,hsCode,rateId,goodsRatePercent,valueExclTax,salesTax,nonCreditable,nonCreditableReason,stWithheldAsAgent,attribution,originalDocNo,reason
+PI,AUG-P-001,2026-08-12,2233445-6,Sindh Cloud Infrastructure,REGISTERED,SERVICES,83151,,standard,,400000,60000,0,,0,TAXABLE,,

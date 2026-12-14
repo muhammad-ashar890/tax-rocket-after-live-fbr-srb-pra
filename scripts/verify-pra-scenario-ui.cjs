@@ -1,0 +1,47 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
+const ts = require('typescript');
+const { JSDOM } = require('jsdom');
+const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost' });
+global.window = dom.window; global.document = dom.window.document; global.navigator = dom.window.navigator; global.IS_REACT_ACT_ENVIRONMENT = true;
+const React = require('react'); const { act } = React; const { createRoot } = require('react-dom/client');
+const baseDir = path.resolve(__dirname, '..');
+function load(relative, imports = {}) {
+  const filename = path.join(baseDir, relative);
+  const js = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const mod = new Module(filename, module); mod.filename = filename; mod.paths = Module._nodeModulePaths(path.dirname(filename));
+  const base = mod.require.bind(mod); mod.require = (id) => Object.hasOwn(imports, id) ? imports[id] : base(id); mod._compile(js, filename); return mod.exports;
+}
+const scenario = load('lib/sales-tax/pra/scenario-tools.ts'); const research = load('lib/sales-tax/pra/research-guidance.ts');
+const { PraScenarioTools } = load('components/tax/sales-tax/pra/pra-scenario-tools.tsx', { '@/lib/sales-tax/pra/scenario-tools': scenario, '@/lib/sales-tax/pra/research-guidance': research });
+const set = (el, value) => { Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(el, value); el.dispatchEvent(new window.Event('input', { bubbles: true })); };
+(async () => {
+  const root = createRoot(document.getElementById('root'));
+  await act(async () => { root.render(React.createElement(PraScenarioTools, { periodStart: '2026-12-01', periodEnd: '2026-12-31' })); });
+  assert.match(document.body.textContent, /2027-01-15/); assert.match(document.body.textContent, /Not validated due dates/);
+  const inputs = [...document.querySelectorAll('input')];
+  await act(async () => { set(inputs[0], '100000'); set(inputs[1], '16'); });
+  await act(async () => { document.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); });
+  assert.match(document.body.textContent, /16,000\.00/); assert.match(document.body.textContent, /Not tax payable/);
+  await act(async () => { set(inputs[0], '200000'); });
+  assert.doesNotMatch(document.body.textContent, /Illustrative tax: Rs 16,000\.00/);
+  await act(async () => { root.render(React.createElement(PraScenarioTools, { periodStart: '2026-06-01', periodEnd: '2026-06-30' })); });
+  assert.match(document.body.textContent, /Illustrate the 90% research reference/);
+  await act(async () => { document.querySelector('input[type="checkbox"]').click(); });
+  const eligible = [...document.querySelectorAll('input')].find(el => el.parentElement.textContent.includes('Assumed eligible input'));
+  await act(async () => { set(eligible, '20000'); document.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); });
+  assert.match(document.body.textContent, /Illustrative 90% of scenario tax: Rs 28,800\.00/);
+  await act(async () => { root.render(React.createElement(PraScenarioTools, { periodStart: '2026-07-01', periodEnd: '2026-07-31' })); });
+  assert.match(document.body.textContent, /Illustrate the 80% research reference/);
+  assert.doesNotMatch(document.body.textContent, /28,800\.00/);
+  assert.equal(document.querySelector('input[type="checkbox"]').checked, false);
+  await act(async () => { root.render(React.createElement(PraScenarioTools, { periodStart: '2026-06-30', periodEnd: '2026-07-01' })); });
+  assert.match(document.body.textContent, /Cap illustration is unavailable/);
+  assert.equal(document.querySelector('input[type="checkbox"]'), null);
+  await act(async () => { root.render(React.createElement(PraScenarioTools, { periodStart: '2025-01-01', periodEnd: '2025-01-31' })); });
+  assert.match(document.body.textContent, /limited to the compilation/); assert.doesNotMatch(document.body.textContent, /2025-02-15/);
+  await act(async () => { root.unmount(); });
+  console.log('PRA scenario UI interaction passed (jsdom; no portal).');
+})().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -1,0 +1,36 @@
+verify:sales-tax-rules	0	
+verify:sales-tax-intake	0	
+verify:sales-tax-return	0	
+verify:sales-tax-dates	0	
+verify:multiple-filings	0	
+verify:sales-tax-module	0	
+verify:sales-tax-uploads	0	
+verify:sales-tax-review	0	
+verify:sales-tax-businesses	1	
+verify:sales-tax-manual	1	
+verify:srb-rules	0	
+verify:srb-return	0	
+verify:srb-module	0	
+verify:ty2026-rates	0	
+verify:ty2026-data-model	0	
+verify:ty2026-filer-status	1	
+verify:ty2026-subcategories	0	
+verify:ty2026-tax-calculation	0	
+verify:pension-routing	0	CHECK-SKIP
+verify:pension-review	1	CHECK-SKIP
+verify:business-profit	0	
+verify:salary-certificate-fields	0	
+verify:salary-business-services	0	CHECK-SKIP
+verify:route-protection	0	
+verify:money-precision	0	
+verify:money-database	1	
+verify:services-business-gate-parity	0	CHECK-SKIP
+verify-srb-bank-postgres	0
+verify-srb-evidence-postgres	0
+verify-srb-rollout	0
+verify-srb-phase7-connect	0
+verify-srb-bank-intelligence	0
+verify-srb-e2e-pack	0
+verify-srb-invoice-extract	0
+verify-srb-status-loading	0
+verify-srb-connect-ux	0

@@ -1,0 +1,27 @@
+# PRA regression follow-up
+
+## Method and boundaries
+Current project and the original supplied archive were tested independently in separate disposable local PostgreSQL databases. Each copy's migrations were applied to its own database; the archive is a baseline, not independently verified as the latest deployed version. Prisma client was generated for each copy before running its suites. No production data, production migration, portal submission, payment, deployment, ZIP creation or product-code changes were made. Five original suites were rerun unchanged in both copies. Both copies produced the same failures. This supports pre-existing baseline attribution for the observed failures; it does not prove that every possible PRA interaction is absent.
+
+## Results and classification
+
+1. **FBR multiple-business: pre-existing product behavior, confirmed independently.** Baseline and current each failed the same 2 of 60 assertions. `startSalesTaxMonthAction` sets `profile = businesses[0]` and the no-choice guard is disabled by `else if (false)`. When more than one business exists, a call without a business ID can start or reuse the first business's return. This also causes the next test to see that first return already exists. This was reproduced in our original-archive baseline, consistent with the user's earlier local test. It is a real code/test contract mismatch and wrong-business risk; whether selecting the first business was intended needs product review. No FBR code was changed.
+
+2. **FBR manual invoices: pre-existing test/fixture mismatch.** Both copies failed 2 of 181 assertions: the fixture produces INV-801, INV-803 and INV-804, while two expected arrays use INV-001, INV-003 and INV-004. As a diagnostic only, replacing those expected identifiers in the isolated test copy produced 181/181; no original test or product code was changed. This does not by itself prove all invoice use cases safe.
+
+3. **Filer status: pre-existing static test wording mismatch.** Both suites stop on the same missing error string. The packet code contains a gate checking estimate status, allowed taxpayer-list status, rule-set version and calculation revision, but uses the updated wording `Calculate a current tax estimate for your Filer / Late Filer / Non-Filer answer first`. A diagnostic run changing only the isolated test's expected string passed. This confirms wording drift as this suite's failure, not independent proof that all filing safeguards are correct.
+
+4. **Pension review: pre-existing fixture/harness defects, observed 244/248 in both copies.** Three tests cannot load an existing directory module because the fixture loader omits directory `index.ts`. The fourth expects the old pension document removed; the fixture lacks `dividendSubcategory: null`, so the mock's strict equality does not match the document slot's null query, unlike a DB row with a nullable null field. In an isolated diagnostic only, adding index resolution and the missing fixture null produced 248/248. The original suite remains failed/blocked unchanged. This diagnosis is based on the mock behavior, not an independent real-database replacement test.
+
+5. **Money database: pre-existing static regex/test mismatch.** Both copies fail a regex expecting the previous simpler withholding expression. Current and baseline source use a conditional zero for pension, dividend and bank-profit routes before the money conversion. Adjusting only the isolated diagnostic regex to reflect the actual expression produced 170/170 assertions. This does not establish whether each route's tax treatment is correct; route-specific behavioral review remains warranted.
+
+No failure was shown to originate from the recent PRA changes. All five original suites remain failing without the diagnostic-only test changes; no PRA fix was justified by these results. The diagnostics are not replacements for approved source test maintenance.
+
+## Synthetic desktop/mobile browser save and reopen
+A local production build and Chromium were used with synthetic data, isolated DB and external network requests blocked. For 1280x800 desktop and 390x844 mobile, a manually entered FBR purchase invoice was saved, independently checked in the database, navigated away from, reopened and displayed. An income draft with salary selected was saved, checked in the database, navigated away from, reopened, and its salary selection checked in both UI and database. These are bounded smoke tests, not full tax calculations, every draft field, official portals, filing or payment. Test script and logs are under `docs/phase5-followup-logs/`.
+
+## Remaining risks and handover
+- Multiple-business auto-selection is a significant unresolved risk; obtain approval before changing FBR behavior and rerun business-selection tests after any change.
+- Repair test fixtures/harness and static assertions only with appropriate approval; rerun unmodified suites against agreed source. Add a real-DB pension replacement test, and behavioral filer/withholding checks.
+- Expand FBR/income end-to-end coverage beyond the tested draft examples; previous selected-row migration checks do not prove real-data compatibility.
+- Official PRA current-law confirmation remains incomplete; refer to the source register. PRA is provisional and filing/payment remain disabled. Do not deploy or migrate production without explicit permission and a separate backup/rehearsal plan.

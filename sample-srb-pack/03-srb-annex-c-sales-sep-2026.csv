@@ -1,0 +1,4 @@
+﻿docType,docNo,docDate,buyerNtn,buyerName,buyerType,cpc,rateId,valueExclTax,salesTax,stWithheld,originalDocNo,reason
+SI,SEP-S-101,2026-09-04,1122334-5,Karachi Fintech Co,INTERMEDIARY,83131,standard,1000000,150000,30000,,
+SI,SEP-S-102,2026-09-12,3344556-7,Habib Retail Holdings,INTERMEDIARY,83141,p2-20,500000,15000,3000,,
+SI,SEP-S-103,2026-09-18,99999981,End Consumer Workshop,END_CONSUMER,92919,fs-30,100000,0,0,,

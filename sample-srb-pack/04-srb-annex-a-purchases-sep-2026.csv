@@ -1,0 +1,5 @@
+﻿docType,docNo,docDate,supplierNtn,supplierName,supplierType,kind,cpc,hsCode,rateId,goodsRatePercent,valueExclTax,salesTax,nonCreditable,nonCreditableReason,stWithheldAsAgent,attribution,originalDocNo,reason
+PI,SEP-P-201,2026-09-06,2233445-6,Sindh Cloud Infrastructure,REGISTERED,SERVICES,83151,,standard,,200000,30000,0,,6000,COMMON,,
+PI,SEP-P-202,2026-09-10,4455667-8,Clifton Outdoor Media,REGISTERED,SERVICES,83632,,standard,,100000,15000,0,,15000,TAXABLE,,
+PI,SEP-P-203,2026-09-14,,Unregistered Freelancer,UNREGISTERED,SERVICES,83131,,standard,,40000,6000,6000,3,6000,COMMON,,
+PI,SEP-P-204,2026-09-16,5566778-9,Karachi Office Mart,REGISTERED,GOODS,,4820.1000,,18,50000,9000,0,,0,COMMON,,

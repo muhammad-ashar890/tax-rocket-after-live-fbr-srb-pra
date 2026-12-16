@@ -11,6 +11,7 @@ import {
   Settings,
   User,
 } from "lucide-react";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { cn } from "@/lib/utils";
 
 // DashboardSidebar — left-hand navigation column for the dashboard,
@@ -25,7 +26,12 @@ const primaryLinks = [
   { href: "/tax/new", label: "New Filing", icon: FileText },
   { href: "/tax/history", label: "History", icon: FolderOpen },
   { href: "/tax/fbr-connect", label: "FBR Connect", icon: Link2 },
-  { href: "/tax/sales-tax", label: "Sales Tax", icon: Receipt },
+  // Sales Tax stays in the tree but only appears while the module is live
+  // (see lib/feature-flags.ts). The route itself is gated by
+  // app/tax/sales-tax/layout.tsx as well.
+  ...(SALES_TAX_ENABLED
+    ? [{ href: "/tax/sales-tax", label: "Sales Tax", icon: Receipt }]
+    : []),
   { href: "/tax/profile", label: "Profile", icon: User },
   { href: "/tax/settings", label: "Settings", icon: Settings },
 ];

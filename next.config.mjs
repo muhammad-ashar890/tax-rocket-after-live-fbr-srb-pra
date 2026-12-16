@@ -23,6 +23,10 @@ const securityHeaders = [
   // Cross-origin isolation for the tab itself.
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+  // HSTS: browsers that saw this over HTTPS pin the origin to TLS for 2 years.
+  // Delivered only over https in practice; ignored when served over plain
+  // http (so local dev is unaffected). No includeSubDomains — apex only.
+  { key: "Strict-Transport-Security", value: "max-age=63072000" },
 ];
 
 /**

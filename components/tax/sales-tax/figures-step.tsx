@@ -626,7 +626,7 @@ export function FiguresStep({
                   ...(event.target.checked ? {} : { reversal6c: "" }),
                 })
               }
-              className="mt-0.5 h-4 w-4 accent-[#376952]"
+              className="mt-0.5 h-4 w-4 accent-[#094b30]"
             />
             <span>
               <span className="font-medium">
@@ -862,7 +862,7 @@ export function FiguresStep({
                         onChange={(event) =>
                           setImport(index, { isCapitalGoods: event.target.checked })
                         }
-                        className="h-4 w-4 accent-[#376952]"
+                        className="h-4 w-4 accent-[#094b30]"
                       />
                       These are fixed assets
                     </label>
@@ -1496,7 +1496,7 @@ export function FiguresStep({
                       type="checkbox"
                       checked={form.furtherTaxExemption?.exemptThirdSchedule ?? false}
                       onChange={(e) => setFurtherField("exemptThirdSchedule", e.target.checked)}
-                      className="h-4 w-4 accent-[#376952]"
+                      className="h-4 w-4 accent-[#094b30]"
                     />
                     Exempt Third Schedule printed retail goods from 4% Further Tax
                   </label>
@@ -1505,7 +1505,7 @@ export function FiguresStep({
                       type="checkbox"
                       checked={form.furtherTaxExemption?.exemptRetailConsumers ?? false}
                       onChange={(e) => setFurtherField("exemptRetailConsumers", e.target.checked)}
-                      className="h-4 w-4 accent-[#376952]"
+                      className="h-4 w-4 accent-[#094b30]"
                     />
                     Exempt direct supplies to end Retail Consumers from 4% Further Tax
                   </label>
@@ -1514,7 +1514,7 @@ export function FiguresStep({
                       type="checkbox"
                       checked={form.furtherTaxExemption?.exemptAll ?? false}
                       onChange={(e) => setFurtherField("exemptAll", e.target.checked)}
-                      className="h-4 w-4 accent-[#376952]"
+                      className="h-4 w-4 accent-[#094b30]"
                     />
                     Exempt all unregistered supplies (S.R.O. 648 specified goods: electricity, gas, sugar, fertilizer, petroleum)
                   </label>
@@ -1537,7 +1537,7 @@ export function FiguresStep({
                     type="checkbox"
                     checked={form.digitalInvoicing?.enabled ?? false}
                     onChange={(e) => setDigitalField("enabled", e.target.checked)}
-                    className="h-4 w-4 accent-[#376952]"
+                    className="h-4 w-4 accent-[#094b30]"
                   />
                   Warn if any Annex-C sales invoice lacks an FBR IRN
                 </label>
@@ -1621,7 +1621,7 @@ export function FiguresStep({
                     type="checkbox"
                     checked={form.atlRegistry?.autoApplyLine7a ?? false}
                     onChange={(e) => setAtlField("autoApplyLine7a", e.target.checked)}
-                    className="h-4 w-4 accent-[#376952]"
+                    className="h-4 w-4 accent-[#094b30]"
                   />
                   Automatically disallow input tax from inactive/suspended suppliers on Line 7a
                 </label>
@@ -1665,7 +1665,7 @@ export function FiguresStep({
                       type="checkbox"
                       checked={form.extraTaxFed?.allowExtraTax ?? false}
                       onChange={(e) => setExtraFedField("allowExtraTax", e.target.checked)}
-                      className="h-4 w-4 accent-[#376952]"
+                      className="h-4 w-4 accent-[#094b30]"
                     />
                     Allow &ldquo;Extra Tax&rdquo; column in uploaded sales/purchase workbooks (feeds Line 21 / 100228)
                   </label>
@@ -1674,7 +1674,7 @@ export function FiguresStep({
                       type="checkbox"
                       checked={form.extraTaxFed?.allowFedInStMode ?? false}
                       onChange={(e) => setExtraFedField("allowFedInStMode", e.target.checked)}
-                      className="h-4 w-4 accent-[#376952]"
+                      className="h-4 w-4 accent-[#094b30]"
                     />
                     Allow &ldquo;FED Charged&rdquo; column in uploaded purchase workbooks (feeds Line 19 / 100209)
                   </label>
@@ -1842,7 +1842,7 @@ export function FiguresStep({
                           },
                         })
                       }
-                      className="h-4 w-4 accent-[#376952]"
+                      className="h-4 w-4 accent-[#094b30]"
                     />
                     Add this schedule total automatically to Line 6a (100109)
                   </label>

@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import { PRA_PREPARATION_WORKSPACE_ENABLED } from "@/lib/sales-tax/pra/rollout";
 import { capitalKey, capitalDraftMonth, capitalFormat, capitalSourceStatus } from "@/lib/sales-tax/pra/capital-ledger";
@@ -43,6 +44,8 @@ async function readSnapshot(draftId: string, userId: string): Promise<Snapshot |
   });
 }
 async function ownerId(): Promise<string | null> {
+  // Sales Tax module gate — see lib/feature-flags.ts.
+  if (!SALES_TAX_ENABLED) throw new Error("Not available");
   const session = await getServerSession(authOptions);
   if (!session?.user?.email) return null;
   return (await prisma.user.findUnique({ where: { email: session.user.email }, select: { id: true } }))?.id ?? null;

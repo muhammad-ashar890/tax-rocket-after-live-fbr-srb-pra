@@ -29,7 +29,7 @@ const id = randomUUID();
 const emailA = `pra-import-${id}-a@example.test`;
 const emailB = `pra-import-${id}-b@example.test`;
 let currentEmail = emailA;
-const shared = { 'next/cache': { revalidatePath() {} }, 'next-auth/next': { getServerSession: async () => currentEmail ? { user: { email: currentEmail } } : null }, '@/lib/auth': { authOptions: {} }, '@/lib/prisma': { prisma }, '@/lib/sales-tax/pra/rollout': { PRA_PREPARATION_WORKSPACE_ENABLED: true } };
+const shared = { 'next/cache': { revalidatePath() {} }, 'next-auth/next': { getServerSession: async () => currentEmail ? { user: { email: currentEmail } } : null }, '@/lib/feature-flags':{SALES_TAX_ENABLED:true},'@/lib/auth': { authOptions: {} }, '@/lib/prisma': { prisma }, '@/lib/sales-tax/pra/rollout': { PRA_PREPARATION_WORKSPACE_ENABLED: true } };
 const work = load('lib/sales-tax/pra/workpapers.ts');
 const sheet = load('lib/sales-tax/pra/invoice-sheet.ts', { './workpapers': work });
 const actions = load('app/actions/sales-tax-pra-workpapers.ts', { ...shared, '@/lib/sales-tax/pra/workpapers': work, '@/lib/sales-tax/pra/invoice-sheet': sheet });

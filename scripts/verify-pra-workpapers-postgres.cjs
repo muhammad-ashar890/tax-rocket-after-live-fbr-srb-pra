@@ -22,7 +22,7 @@ function load(relative, replacements = {}) {
 }
 const id = randomUUID(); const emailA = `pra-test-${id}-a@example.test`; const emailB = `pra-test-${id}-b@example.test`;
 let currentEmail = emailA;
-const shared = { 'next/cache': { revalidatePath() {} }, 'next-auth/next': { getServerSession: async () => currentEmail ? { user: { email: currentEmail } } : null }, '@/lib/auth': { authOptions: {} }, '@/lib/prisma': { prisma }, '@/lib/sales-tax/pra/rollout': { PRA_PREPARATION_WORKSPACE_ENABLED: true } };
+const shared = { 'next/cache': { revalidatePath() {} }, 'next-auth/next': { getServerSession: async () => currentEmail ? { user: { email: currentEmail } } : null }, '@/lib/feature-flags':{SALES_TAX_ENABLED:true},'@/lib/auth': { authOptions: {} }, '@/lib/prisma': { prisma }, '@/lib/sales-tax/pra/rollout': { PRA_PREPARATION_WORKSPACE_ENABLED: true } };
 const work = load('lib/sales-tax/pra/workpapers.ts');
 // Real module: the preparation action now digests the review state through it.
 const reviewToken = load('lib/sales-tax/pra/review-token.ts');

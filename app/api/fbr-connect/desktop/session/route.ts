@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import { formatPeriod } from "@/lib/sales-tax/profile";
 import { loadSalesTaxFbrContext } from "@/lib/sales-tax/fbr-server-loader";
@@ -60,6 +61,14 @@ export async function POST(req: NextRequest) {
     const deviceTokenHash = hashToken(launchToken);
 
     if (salesTaxFilingId) {
+      // Sales Tax module gate — see lib/feature-flags.ts. Only the sales-tax
+      // branch is refused; the income-tax (filingDraftId) path is unaffected.
+      if (!SALES_TAX_ENABLED) {
+        return NextResponse.json(
+          { success: false, error: "Not found" },
+          { status: 404 },
+        );
+      }
       const filingHead = await prisma.salesTaxFiling.findFirst({
         where: { id: String(salesTaxFilingId), userId: user.id },
         select: { id: true, authority: true },

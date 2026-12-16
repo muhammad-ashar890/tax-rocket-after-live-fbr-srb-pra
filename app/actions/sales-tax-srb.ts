@@ -8,6 +8,7 @@ import type { Prisma } from "@prisma/client";
 
 import { createNotification } from "@/app/actions/notifications";
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import {
   loadSalesTaxSrbContext,
@@ -72,6 +73,8 @@ import { isSrbStatusEvidenceMutationEnabled, SRB_STATUS_EVIDENCE_DISABLED_MESSAG
 const STATUS_DRAFT = "DRAFT";
 
 async function getCurrentUserId() {
+  // Sales Tax module gate — see lib/feature-flags.ts.
+  if (!SALES_TAX_ENABLED) throw new Error("Not available");
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
   if (!email) throw new Error("Unauthorized");

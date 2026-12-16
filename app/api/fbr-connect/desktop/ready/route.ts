@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { hashToken } from "@/lib/tax/fbr-desktop";
 
 /**
@@ -140,6 +141,14 @@ export async function POST(req: NextRequest) {
 
     // If filingDraftId or salesTaxFilingId provided, update its FbrConnection
     if (salesTaxFilingId) {
+      // Sales Tax module gate — see lib/feature-flags.ts. The income-tax
+      // (filingDraftId) path below is unaffected.
+      if (!SALES_TAX_ENABLED) {
+        return NextResponse.json(
+          { success: false, ok: false, error: "Not found" },
+          { status: 404 },
+        );
+      }
       const stFiling = await prisma.salesTaxFiling.findFirst({
         where: { id: salesTaxFilingId, userId: device.userId },
       });

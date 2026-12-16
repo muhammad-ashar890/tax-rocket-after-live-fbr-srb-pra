@@ -28,7 +28,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
     <div className="relative left-1/2 -ml-[50vw] -my-6 w-screen min-h-screen">
       <div className="flex min-h-screen w-full flex-col lg:flex-row">
         {/* ── Brand panel — hidden below lg ── */}
-        <div className="relative hidden overflow-hidden bg-gradient-to-br from-[#2e5a44] via-[#376952] to-[#24402f] px-10 py-12 text-white lg:flex lg:w-[42%] lg:flex-col lg:justify-between xl:w-[38%]">
+        <div className="relative hidden overflow-hidden bg-gradient-to-br from-[#073b26] via-[#094b30] to-[#24402f] px-10 py-12 text-white lg:flex lg:w-[42%] lg:flex-col lg:justify-between xl:w-[38%]">
           <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-28 -right-16 h-80 w-80 rounded-full bg-white/10 blur-3xl" />
 

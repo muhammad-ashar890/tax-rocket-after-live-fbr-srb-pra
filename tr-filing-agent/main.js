@@ -428,8 +428,19 @@ function notifyRenderer(channel, payload) {
   mainWindow.webContents.send(channel, payload);
 }
 
+// Console/stdout is the only remaining log surface (file logs are opt-in).
+// Redact PII-shaped values (CNIC, IBAN-like refs, long digit runs) before
+// they reach a terminal scrollback.
+function redactForLog(value) {
+  return String(value)
+    .replace(/\b\d{5}-\d{7}-\d\b/g, "<cnic>")
+    .replace(/[A-Z]{2}\d{2}[A-Z0-9]{10,}/g, "<ref>")
+    .replace(/\b\d{10,}\b/g, "<num>")
+    .slice(0, 300);
+}
+
 function pushStatus(kind, message) {
-  console.log(`[agent:${kind}] ${message}`);
+  console.log(`[agent:${kind}] ${redactForLog(message)}`);
   notifyRenderer("status-update", { kind, message });
 }
 
@@ -1813,6 +1824,9 @@ async function ensureWorkerWindow() {
     autoHideMenuBar: true,
     show: true,
     webPreferences: {
+      // Explicit: Electron ≥20 already defaults this to true — pinned here so a
+      // future default change can never silently un-sandbox the portal worker.
+      sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
       partition: getWorkerPartition(),
@@ -10847,6 +10861,13 @@ const HTML_SNAPSHOT_SCRIPT = `(() => {
 
 async function saveHtmlSnapshot(windowInstance, job, label) {
   try {
+    // Debug snapshots are opt-in (TAXROCKET_AGENT_DEBUG_ARTIFACTS=1); end-user
+    // runs never write page HTML to disk.
+    if (
+      typeof process === "undefined" ||
+      process.env?.TAXROCKET_AGENT_DEBUG_ARTIFACTS !== "1"
+    )
+      return null;
     if (!windowInstance || windowInstance.isDestroyed?.()) return null;
     const url = windowInstance.webContents.getURL?.();
     if (!irisNavigation.isAllowedPortalUrl(url)) return null;
@@ -10879,7 +10900,7 @@ async function saveHtmlSnapshot(windowInstance, job, label) {
     }
     return file;
   } catch (error) {
-    console.log("[agent] saveHtmlSnapshot failed:", String(error));
+    console.log("[agent] saveHtmlSnapshot failed:", redactForLog(error));
     return null;
   }
 }
@@ -10910,13 +10931,21 @@ function writeCensusToDisk(job, data) {
     fs.writeFileSync(path.join(dir, latestName), json, "utf8");
     return path.join(dir, latestName);
   } catch (error) {
-    console.log("[agent] writeCensusToDisk failed:", String(error));
+    console.log("[agent] writeCensusToDisk failed:", redactForLog(error));
     return null;
   }
 }
 
 async function writeJobLogToDisk(job, data) {
   try {
+    // Job-log writing is opt-in (TAXROCKET_AGENT_DEBUG_ARTIFACTS=1); end-user
+    // runs never write TaxRocketAgentLogs files. Callers already skip their
+    // "Job log saved" status when this returns null.
+    if (
+      typeof process === "undefined" ||
+      process.env?.TAXROCKET_AGENT_DEBUG_ARTIFACTS !== "1"
+    )
+      return null;
     const dir = getAgentLogDir();
     fs.mkdirSync(dir, { recursive: true });
     const id = String(job?.publicId || job?.id || "unknown").replace(
@@ -10986,11 +11015,11 @@ async function writeJobLogToDisk(job, data) {
       fs.writeFileSync(path.join(dir, `job-${id}.txt`), textReport, "utf8");
       fs.writeFileSync(path.join(dir, "latest-job.txt"), textReport, "utf8");
     } catch (error) {
-      console.log("[agent] text report not written:", String(error));
+      console.log("[agent] text report not written:", redactForLog(error));
     }
     return path.join(dir, "latest-job.json");
   } catch (error) {
-    console.log("[agent] writeJobLogToDisk failed:", String(error));
+    console.log("[agent] writeJobLogToDisk failed:", redactForLog(error));
     return null;
   }
 }
@@ -11534,6 +11563,10 @@ function createMainWindow() {
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
+      // Explicit: Electron ≥20 already defaults this to true — pinned here so a
+      // future default change can never silently un-sandbox the main window.
+      // preload.js only uses contextBridge + ipcRenderer (sandbox-compatible).
+      sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
     },
@@ -12237,10 +12270,22 @@ ipcMain.handle("set-account-reference", async (_event, value) => {
 });
 
 ipcMain.handle("open-external", async (_event, value) => {
-  const target = typeof value === "string" ? value : "";
+  const target = typeof value === "string" ? value.trim() : "";
 
   if (!target) {
     return { ok: false };
+  }
+
+  // Scheme allowlist: only https (and mailto for support links) may leave
+  // the app. Blocks file:, smb:, javascript:, custom-protocol launches.
+  let protocol = "";
+  try {
+    protocol = new URL(target).protocol;
+  } catch {
+    return { ok: false, error: "Not a valid URL." };
+  }
+  if (protocol !== "https:" && protocol !== "mailto:") {
+    return { ok: false, error: "Only https or mailto links can be opened." };
   }
 
   await shell.openExternal(target);

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { loadSalesTaxFbrContext } from "@/lib/sales-tax/fbr-server-loader";
 import { loadSalesTaxSrbContext } from "@/lib/sales-tax/srb/server-loader";
 import {
@@ -9,6 +10,7 @@ import {
 import { businessOwnershipPacketValidationError } from "@/lib/tax/business-ownership-packet-validation";
 import {
   hashToken,
+  isAnySalesTaxJobType,
   isSalesTaxJobType,
   isSrbJobType,
   JOB_STATUSES,
@@ -57,6 +59,15 @@ export async function GET(
         { success: false, ok: false, error: "Job not found for this device" },
         { status: 404 },
       );
+    // Sales Tax module gate — see lib/feature-flags.ts. Sales-tax jobs (FBR
+    // goods or SRB) are refused while the module is off; income-tax jobs are
+    // unaffected.
+    if (!SALES_TAX_ENABLED && isAnySalesTaxJobType(job.jobType)) {
+      return NextResponse.json(
+        { success: false, ok: false, error: "Job not found for this device" },
+        { status: 404 },
+      );
+    }
     // A worker may already have fetched context when ownership/evidence is
     // edited. Its existing beforeStep liveness check must fail closed at the
     // next portal operation, not just at queue time. This cannot undo an
@@ -239,6 +250,16 @@ export async function POST(
     });
 
     if (!job) {
+      return NextResponse.json(
+        { success: false, error: "Job not found" },
+        { status: 404 },
+      );
+    }
+
+    // Sales Tax module gate — see lib/feature-flags.ts. Sales-tax jobs (FBR
+    // goods or SRB) are refused while the module is off; income-tax jobs are
+    // unaffected.
+    if (!SALES_TAX_ENABLED && isAnySalesTaxJobType(job.jobType)) {
       return NextResponse.json(
         { success: false, error: "Job not found" },
         { status: 404 },

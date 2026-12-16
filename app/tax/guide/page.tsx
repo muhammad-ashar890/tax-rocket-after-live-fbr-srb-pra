@@ -143,12 +143,12 @@ export default async function GuidePage() {
                     key={step.title}
                     className="flex items-start gap-4 p-4 sm:p-5"
                   >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#376952] text-sm font-semibold text-white">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#094b30] text-sm font-semibold text-white">
                       {index + 1}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                        <step.icon className="h-4 w-4 shrink-0 text-[#376952]" />
+                        <step.icon className="h-4 w-4 shrink-0 text-[#094b30]" />
                         {step.title}
                       </p>
                       <p className="mt-1 text-sm text-muted-foreground">
@@ -157,7 +157,7 @@ export default async function GuidePage() {
                       {step.href && (
                         <Link
                           href={step.href}
-                          className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-[#376952] hover:underline"
+                          className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-[#094b30] hover:underline"
                         >
                           {step.linkLabel}
                           <ArrowRight className="h-3 w-3" />
@@ -176,7 +176,7 @@ export default async function GuidePage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <CreditCard className="h-5 w-5 text-[#376952]" />
+                <CreditCard className="h-5 w-5 text-[#094b30]" />
                 NTN / CNIC Guide
               </CardTitle>
               <CardDescription>
@@ -186,7 +186,7 @@ export default async function GuidePage() {
             <CardContent className="space-y-4">
               {NTN_POINTS.map((point) => (
                 <div key={point.title} className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#376952]" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#094b30]" />
                   <div>
                     <p className="text-sm font-semibold text-foreground">
                       {point.title}

@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
 
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import { loadSrbDueDateProfile } from "@/lib/sales-tax/srb/server-loader";
 import { todayInPakistan } from "@/lib/sales-tax/dates";
@@ -36,6 +37,10 @@ export async function GET(req: NextRequest, context: RouteContext) {
   const email = session?.user?.email;
   if (!email) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  // Sales Tax module gate — see lib/feature-flags.ts.
+  if (!SALES_TAX_ENABLED) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
   const user = await prisma.user.findUnique({

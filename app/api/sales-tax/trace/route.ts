@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
 
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import {
   appendServerTrace,
   clearServerTrace,
@@ -55,6 +56,10 @@ export async function GET(req: NextRequest) {
   if (!email) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  // Sales Tax module gate — see lib/feature-flags.ts.
+  if (!SALES_TAX_ENABLED) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
 
   const limitParam = Number(req.nextUrl.searchParams.get("limit") ?? 300);
   const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 1000) : 300;
@@ -82,6 +87,10 @@ export async function POST(req: NextRequest) {
   const email = session?.user?.email;
   if (!email) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  // Sales Tax module gate — see lib/feature-flags.ts.
+  if (!SALES_TAX_ENABLED) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
   let body: unknown;
@@ -111,6 +120,10 @@ export async function DELETE() {
   const email = session?.user?.email;
   if (!email) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  // Sales Tax module gate — see lib/feature-flags.ts.
+  if (!SALES_TAX_ENABLED) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   clearServerTrace(email);
   return NextResponse.json({ success: true });

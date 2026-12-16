@@ -8,6 +8,7 @@ import { getServerSession } from "next-auth/next";
 import { revalidatePath } from "next/cache";
 
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { toMoneyAmount, toMoneyNumber, toMoneyNumberOrNull } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { consumeRateLimit } from "@/lib/rate-limit";
@@ -125,6 +126,8 @@ async function hasValidStatementSignature(
 }
 
 async function getCurrentUserId(): Promise<string> {
+  // Sales Tax module gate — see lib/feature-flags.ts.
+  if (!SALES_TAX_ENABLED) throw new Error("Not available");
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
   if (!email) throw new Error("Unauthorized");

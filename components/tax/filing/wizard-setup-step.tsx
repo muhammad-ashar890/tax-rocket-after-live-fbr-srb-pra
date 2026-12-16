@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +41,7 @@ import type {
 } from "@/lib/tax/filing-drafts";
 import type { DraftBankAccount } from "@/components/tax/filing/config/bank-account-types";
 import { SUPPORTED_TAX_YEARS } from "@/lib/tax/tax-year-period";
+import { isIncomeSourceOffered } from "@/lib/tax/income-source-visibility";
 import type { Ty2026SubcategoryStepKey } from "@/lib/tax/rules/ty2026/subcategories";
 
 export type SetupStepKey =
@@ -243,10 +245,14 @@ export function WizardSetupStep({
             // Sales tax returns are filed from the separate Sales Tax module, so
             // the card is not offered here. A draft saved earlier with it
             // selected still shows the card so it can be unticked.
+            // Incomplete income types are hidden the same way — see
+            // lib/tax/income-source-visibility.ts (salary, pension, freelancer
+            // and business stay offered on new filings).
             .filter(
               (source) =>
-                source.value !== "sales_tax_fed_withholding" ||
-                incomeSources.includes(source.value),
+                (source.value !== "sales_tax_fed_withholding" ||
+                  incomeSources.includes(source.value)) &&
+                isIncomeSourceOffered(source.value, incomeSources),
             )
             .map((source) => (
               <CompactSelectableCard
@@ -258,16 +264,18 @@ export function WizardSetupStep({
               />
             ))}
         </div>
-        <p className="text-xs text-muted-foreground">
-          Sales tax returns are not part of this filing. File them from the{" "}
-          <a
-            href="/tax/sales-tax"
-            className="font-medium text-amanah underline"
-          >
-            Sales Tax section
-          </a>
-          .
-        </p>
+        {SALES_TAX_ENABLED && (
+          <p className="text-xs text-muted-foreground">
+            Sales tax returns are not part of this filing. File them from the{" "}
+            <a
+              href="/tax/sales-tax"
+              className="font-medium text-amanah underline"
+            >
+              Sales Tax section
+            </a>
+            .
+          </p>
+        )}
         {unsupportedServicesSelection && (
           <div
             role="alert"

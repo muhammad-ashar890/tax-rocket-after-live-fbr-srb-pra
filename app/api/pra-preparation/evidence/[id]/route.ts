@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import { sanitizeDownloadFileName } from "@/lib/safe-file-types";
 import {
@@ -19,7 +20,7 @@ export async function GET(
   { params }: { params: { id: string } },
 ) {
   try {
-    if (!PRA_PREPARATION_WORKSPACE_ENABLED) {
+    if (!PRA_PREPARATION_WORKSPACE_ENABLED || !SALES_TAX_ENABLED) {
       return NextResponse.json({ error: "Not found" }, { status: 404, headers: privateHeaders });
     }
     const session = await getServerSession(authOptions);

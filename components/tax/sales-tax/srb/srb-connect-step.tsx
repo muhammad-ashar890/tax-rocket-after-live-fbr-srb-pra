@@ -805,7 +805,7 @@ export function SrbConnectStep({
                     checked={profileReviewed}
                     disabled={busyAction !== null}
                     onChange={(event) => setProfileReviewed(event.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#376952]"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#094b30]"
                   />
                   <span>I checked the official e-SRB profile and confirm the return frequency and complete registered service CPC list above. This is my confirmation only; TaxRocket does not verify the profile.</span>
                 </label>
@@ -887,7 +887,7 @@ export function SrbConnectStep({
                     type="checkbox"
                     checked={installedAck}
                     onChange={(e) => setInstalledAck(e.target.checked)}
-                    className="h-4 w-4 accent-[#376952]"
+                    className="h-4 w-4 accent-[#094b30]"
                   />
                   I have TR Filing Agent installed on this computer.
                 </label>
@@ -1048,7 +1048,7 @@ export function SrbConnectStep({
                     <label className="flex cursor-pointer items-start gap-2 text-xs">
                       <input
                         type="checkbox"
-                        className="mt-0.5 h-4 w-4 accent-[#376952]"
+                        className="mt-0.5 h-4 w-4 accent-[#094b30]"
                         checked={reviewAcked}
                         onChange={(e) => setReviewAcked(e.target.checked)}
                       />
@@ -1393,7 +1393,7 @@ export function SrbConnectStep({
                   type="checkbox"
                   checked={confirmManualSubmit}
                   onChange={(e) => setConfirmManualSubmit(e.target.checked)}
-                  className="h-4 w-4 accent-[#376952]"
+                  className="h-4 w-4 accent-[#094b30]"
                 />
                 I reviewed the official e-SRB acknowledgement for this period. These details are my report; TaxRocket has not verified the receipt.
               </label>

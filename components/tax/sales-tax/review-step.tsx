@@ -611,7 +611,7 @@ export function ReviewStep({
                 type="checkbox"
                 checked={reviewed}
                 onChange={(event) => onReviewed(event.target.checked)}
-                className="mt-0.5 h-5 w-5 shrink-0 accent-[#376952]"
+                className="mt-0.5 h-5 w-5 shrink-0 accent-[#094b30]"
               />
               <span>
                 Yes, I have reviewed these figures and the invoices behind them.

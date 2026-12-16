@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth/next";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import { decryptSrbEvidence, getSrbEvidenceKey } from "@/lib/sales-tax/srb/evidence-crypto";
 import { sanitizeDownloadFileName } from "@/lib/safe-file-types";
@@ -10,6 +11,8 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.email) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "private, no-store" } });
+    // Sales Tax module gate — see lib/feature-flags.ts.
+    if (!SALES_TAX_ENABLED) return NextResponse.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
     const user = await prisma.user.findUnique({ where: { email: session.user.email }, select: { id: true } });
     if (!user) return NextResponse.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
     const evidence = await prisma.srbBankEvidence.findFirst({ where: { id: params.id, userId: user.id, filing: { userId: user.id, authority: "SRB" } }, select: { id: true, userId: true, filingId: true, statementId: true, rowId: true, allocationId: true, fileName: true, mimeType: true, sizeBytes: true, storageVersion: true, content: true } });

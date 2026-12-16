@@ -35,8 +35,8 @@ export default function LoginPage() {
           Sign in with Google
         </button>
 
-        <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#376952]/15 bg-[#376952]/5 p-3.5 text-xs leading-relaxed text-gray-600">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#376952]" />
+        <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#094b30]/15 bg-[#094b30]/5 p-3.5 text-xs leading-relaxed text-gray-600">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#094b30]" />
           <span>
             MVP uses Google sign-in only. Email/password authentication is
             deferred until later.
@@ -47,7 +47,7 @@ export default function LoginPage() {
           Need an account?{" "}
           <Link
             href="/signup"
-            className="font-medium text-[#376952] underline underline-offset-2 hover:text-[#2e5a44]"
+            className="font-medium text-[#094b30] underline underline-offset-2 hover:text-[#073b26]"
           >
             Continue with Google
           </Link>

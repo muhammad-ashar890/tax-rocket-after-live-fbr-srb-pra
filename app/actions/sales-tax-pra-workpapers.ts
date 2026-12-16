@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth/next";
 import type { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import { PRA_PREPARATION_WORKSPACE_ENABLED } from "@/lib/sales-tax/pra/rollout";
 import { validatePraWorkpaper, type PraWorkpaper, type PraWorkpaperKind } from "@/lib/sales-tax/pra/workpapers";
@@ -15,6 +16,8 @@ const LIMIT = 500;
 function enabled() { return PRA_PREPARATION_WORKSPACE_ENABLED; }
 function idOk(value: unknown): value is string { return typeof value === "string" && value.length > 0 && value.length <= 200; }
 async function currentUserId() {
+  // Sales Tax module gate — see lib/feature-flags.ts.
+  if (!SALES_TAX_ENABLED) throw new Error("Not available");
   const session = await getServerSession(authOptions);
   if (!session?.user?.email) return null;
   return (await prisma.user.findUnique({ where: { email: session.user.email }, select: { id: true } }))?.id ?? null;

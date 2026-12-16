@@ -8,6 +8,7 @@ import { encryptSrbEvidence, getSrbEvidenceActiveVersion, getSrbEvidenceKey } fr
 import { getServerSession } from "next-auth/next";
 import type { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import { parseSalesTaxBankSpreadsheet } from "@/lib/sales-tax/bank-extract";
 import { summarizeSrbInvoiceLinks } from "@/lib/sales-tax/srb/invoice-link-summary";
@@ -63,6 +64,8 @@ async function refineUnclearSrbRows(rows: SrbBankStatement["rows"], userId: stri
 }
 
 async function currentUserId() {
+  // Sales Tax module gate — see lib/feature-flags.ts.
+  if (!SALES_TAX_ENABLED) throw new Error("Not available");
   const session = await getServerSession(authOptions);
   if (!session?.user?.email) throw new Error("Unauthorized");
   const user = await prisma.user.findUnique({ where: { email: session.user.email }, select: { id: true } });

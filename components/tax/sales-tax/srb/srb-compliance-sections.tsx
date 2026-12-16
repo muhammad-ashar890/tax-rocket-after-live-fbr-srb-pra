@@ -549,7 +549,7 @@ export function SrbComplianceSections({
                   onChange={(e) =>
                     setAnnexE(index, { exclusiveTaxableUse: e.target.checked })
                   }
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#376952]"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#094b30]"
                 />
                 <span>
                   Used exclusively for taxable services (Section 15A(1)(f) requirement).
@@ -867,7 +867,7 @@ export function SrbComplianceSections({
                   type="checkbox"
                   checked={checked}
                   onChange={() => toggleOption(opt.formCode)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#376952]"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#094b30]"
                 />
                 <span>
                   <span className="font-semibold">{opt.label}</span>
@@ -996,7 +996,7 @@ export function SrbComplianceSections({
                     type="checkbox"
                     checked={row.isCompany}
                     onChange={(e) => setSplit(index, { isCompany: e.target.checked })}
-                    className="h-4 w-4 shrink-0 accent-[#376952]"
+                    className="h-4 w-4 shrink-0 accent-[#094b30]"
                   />
                   <span>Service provider is a company (50/50 split)</span>
                 </label>
@@ -1071,7 +1071,7 @@ export function SrbComplianceSections({
                   posInvoiceCount: e.target.checked ? form.posInvoiceCount : "",
                 })
               }
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[#376952]"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[#094b30]"
             />
             <span>
               Business is integrated with SRB Point-of-Sale (OIB Rules 2022).

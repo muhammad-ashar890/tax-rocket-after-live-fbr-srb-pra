@@ -57,7 +57,7 @@ export function MobileNavDrawer({ open, onClose }: MobileNavDrawerProps) {
   const rowCls = (active: boolean) =>
     `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
       active
-        ? "bg-[#376952] text-white shadow-sm"
+        ? "bg-[#094b30] text-white shadow-sm"
         : "text-gray-700 hover:bg-gray-50"
     }`;
 

@@ -619,7 +619,7 @@ export function SrbReviewStep({
                 type="checkbox"
                 checked={reviewed}
                 onChange={(event) => onReviewed(event.target.checked)}
-                className="mt-0.5 h-5 w-5 shrink-0 accent-[#376952]"
+                className="mt-0.5 h-5 w-5 shrink-0 accent-[#094b30]"
               />
               <span>
                 Yes, I have reviewed these figures and the lines behind them. I understand this is a worksheet, rows 13
@@ -709,7 +709,7 @@ export function SrbReviewStep({
                   type="checkbox"
                   checked={acknowledgementReviewed}
                   onChange={(event) => setAcknowledgementReviewed(event.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#376952]"
+                  className="mt-0.5 h-4 w-4 accent-[#094b30]"
                 />
                 I reviewed the official e-SRB acknowledgement for this period. These details are my report, not a TaxRocket verification.
               </label>

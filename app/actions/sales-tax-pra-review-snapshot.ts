@@ -1,12 +1,13 @@
 "use server";
 import {getServerSession} from "next-auth/next";
 import {authOptions} from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import {prisma} from "@/lib/prisma";
 import {PRA_PREPARATION_WORKSPACE_ENABLED} from "@/lib/sales-tax/pra/rollout";
 import {lockReviewOwnerDrafts, praSnapshotToken, readPraReviewSnapshot} from "@/lib/sales-tax/pra/review-snapshot";
 const EVENT="PRA_REVIEW_SNAPSHOT_V1_MARKED";
 const validId=(s:unknown):s is string=>typeof s==="string"&&s.length>0&&s.length<=200;
-async function owner() {const s=await getServerSession(authOptions);return s?.user?.email?(await prisma.user.findUnique({where:{email:s.user.email},select:{id:true}}))?.id??null:null;}
+async function owner() {if(!SALES_TAX_ENABLED)throw new Error("Not available");const s=await getServerSession(authOptions);return s?.user?.email?(await prisma.user.findUnique({where:{email:s.user.email},select:{id:true}}))?.id??null:null;}
 function message(error:unknown) {const e=error instanceof Error?error.message:"";return e==="NOT_FOUND"?"Draft not found.":e==="LIMIT"?"There are too many saved records for a complete review. No partial review was opened; contact support.":e==="WORKPAPER"||e==="RELATION"?"Some records cannot be safely displayed together. No review was marked; contact support.":e==="REGISTRATION"?"A registration number is required for capital review.":"Could not load the complete review. Try again; nothing was marked reviewed.";}
 export async function getPraReviewSnapshotAction(draftId:string) {
   try {

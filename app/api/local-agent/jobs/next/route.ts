@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { hashToken, JOB_STATUSES, JOB_TYPES } from "@/lib/tax/fbr-desktop";
 
 /**
@@ -21,6 +22,16 @@ export async function POST(req: NextRequest) {
       (body as any)?.deviceAuthToken ||
       bearerToken;
     const { filingDraftId, salesTaxFilingId, fbrWindowOpen } = body as any;
+
+    // Sales Tax module gate — see lib/feature-flags.ts. A sales-tax session
+    // poll is refused while the module is off; the income-tax (filingDraftId)
+    // path below is unaffected.
+    if (salesTaxFilingId && !SALES_TAX_ENABLED) {
+      return NextResponse.json(
+        { success: false, ok: false, error: "Not found" },
+        { status: 404 },
+      );
+    }
 
     if (!deviceToken) {
       return NextResponse.json(
@@ -51,9 +62,23 @@ export async function POST(req: NextRequest) {
     const fbrConnected = isSrbDevice && (body as any)?.srbAuthCheckVersion !== 1
       ? false
       : (body as any)?.fbrConnected;
-    const allowedJobTypesFilter = isSrbDevice
-      ? { in: [JOB_TYPES.SRB_DRY_RUN, JOB_TYPES.SRB_ASSISTED_FILING] }
-      : { notIn: [JOB_TYPES.SRB_DRY_RUN, JOB_TYPES.SRB_ASSISTED_FILING] };
+    // Sales Tax module gate — see lib/feature-flags.ts. While the module is
+    // off, no sales-tax job type (FBR goods or SRB) may be handed to any
+    // device; income-tax job types are unaffected.
+    const allowedJobTypesFilter = !SALES_TAX_ENABLED
+      ? isSrbDevice
+        ? { in: [] as string[] }
+        : {
+            notIn: [
+              JOB_TYPES.SRB_DRY_RUN,
+              JOB_TYPES.SRB_ASSISTED_FILING,
+              JOB_TYPES.SALES_TAX_DRY_RUN,
+              JOB_TYPES.SALES_TAX_ASSISTED_FILING,
+            ],
+          }
+      : isSrbDevice
+        ? { in: [JOB_TYPES.SRB_DRY_RUN, JOB_TYPES.SRB_ASSISTED_FILING] }
+        : { notIn: [JOB_TYPES.SRB_DRY_RUN, JOB_TYPES.SRB_ASSISTED_FILING] };
 
     const shouldClearStaleFbr =
       fbrConnected === false && Boolean(device.localFbrConnectedAt);

@@ -3,6 +3,7 @@
 import { getServerSession } from "next-auth/next";
 import type { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import { PRA_PREPARATION_WORKSPACE_ENABLED } from "@/lib/sales-tax/pra/rollout";
 import { validatePraWorkpaper } from "@/lib/sales-tax/pra/workpapers";
@@ -13,7 +14,7 @@ const validId = (v: unknown): v is string => typeof v === "string" && v.length >
  * scan of this size is provably complete; one extra row means the cap was
  * exceeded and the invalidation would be guesswork. */
 const MAX_OWNER_DRAFT_SCAN = 100;
-async function owner() { const s = await getServerSession(authOptions); return s?.user?.email ? (await prisma.user.findUnique({ where: { email: s.user.email }, select: { id: true } }))?.id ?? null : null; }
+async function owner() { if (!SALES_TAX_ENABLED) throw new Error("Not available"); const s = await getServerSession(authOptions); return s?.user?.email ? (await prisma.user.findUnique({ where: { email: s.user.email }, select: { id: true } }))?.id ?? null : null; }
 
 /**
  * A capital plan belongs to the business registration, not to one draft: the

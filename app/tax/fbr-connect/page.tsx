@@ -135,8 +135,8 @@ export default async function FbrConnectPage({
                 </p>
               </div>
 
-              <div className="rounded-xl border border-[#376952]/20 bg-[#376952]/5 p-5">
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-[#376952]/10 text-[#376952]">
+              <div className="rounded-xl border border-[#094b30]/20 bg-[#094b30]/5 p-5">
+                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-[#094b30]/10 text-[#094b30]">
                   <ShieldCheck className="h-5 w-5" />
                 </div>
                 <p className="font-semibold text-foreground">

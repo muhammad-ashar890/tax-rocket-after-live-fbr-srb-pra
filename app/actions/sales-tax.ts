@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import {
   analyzeUploads,
@@ -68,6 +69,8 @@ import { appendServerTrace } from "@/lib/sales-tax/trace-server";
 const STATUS_DRAFT = "DRAFT";
 
 async function getCurrentUserContext() {
+  // Sales Tax module gate — see lib/feature-flags.ts.
+  if (!SALES_TAX_ENABLED) throw new Error("Not available");
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
   if (!email) throw new Error("Unauthorized");

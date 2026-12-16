@@ -1,15 +1,95 @@
 const statusCard = document.getElementById("statusCard");
-const apiBaseUrl = document.getElementById("apiBaseUrl");
-const tokenState = document.getElementById("tokenState");
 const accountReferenceInput = document.getElementById("accountReference");
+const cnicGroup = document.getElementById("cnicGroup");
 const openLoginButton = document.getElementById("openLoginButton");
 
 const agent = window.taxRocketAgent;
 const exportInspectionButton = document.getElementById(
   "exportInspectionButton",
 );
-const agentBuild = document.getElementById("agentBuild");
 const statusHistory = document.getElementById("statusHistory");
+const statusNext = document.getElementById("statusNext");
+const statusDetailWrap = document.getElementById("statusDetailWrap");
+const statusDetail = document.getElementById("statusDetail");
+const startCta = document.getElementById("startCta");
+
+// The portal window is open once the user clicked Show IRIS window or the
+// agent announced it is opening the sign-in window itself. Export needs it.
+let portalOpened = false;
+
+function syncExportButton() {
+  exportInspectionButton.disabled = !portalOpened;
+  exportInspectionButton.title = portalOpened
+    ? ""
+    : "Open the IRIS window first";
+}
+
+function markPortalOpened() {
+  if (portalOpened) return;
+  portalOpened = true;
+  syncExportButton();
+}
+
+/// Rewrite raw internal/runtime strings into messages a filer can act on.
+/// Nothing is dropped: unknown messages pass through unchanged.
+const TOKEN_WORDS = {
+  unverified_target: "unverified entry",
+  wealth_setup_failed: "wealth setup failed",
+};
+
+function tokenWords(token) {
+  return TOKEN_WORDS[token] || token.replace(/_/g, " ");
+}
+
+function friendlyMessage(message) {
+  // Raw driver tags ([business_already_listed]) never belong on screen.
+  message = message.replace(/ \[[a-z][a-z0-9_]+\]$/, "");
+  if (message === "fetch failed" || message.startsWith("fetch failed")) {
+    return "Could not reach TaxRocket. Start this agent from the web app and make sure TaxRocket is still running.";
+  }
+  const ipc = /^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/.exec(
+    message,
+  );
+  if (ipc) {
+    const rest = message.slice(ipc[0].length).trim();
+    if (rest) return rest;
+  }
+  if (/^Agent started — main .* Both versions must match\.$/.test(message)) {
+    return "Agent started.";
+  }
+  const autofill = /^Autofill: (LIVE|DRY RUN|OFF)\b/.exec(message);
+  if (autofill) {
+    if (autofill[1] === "LIVE") {
+      return "Automatic entry is on: the agent will type the approved figures.";
+    }
+    if (autofill[1] === "DRY RUN") {
+      return "Dry run mode: the agent will only report what it would type.";
+    }
+    return "Automatic entry is off: the agent will only read the FBR window.";
+  }
+  // The critical wealth message as one complete, actionable line.
+  if (/^Wealth reconciliation does NOT balance:/.test(message)) {
+    const amount = /PKR (-?[\d,]+)/.exec(message);
+    return `Wealth reconciliation does NOT balance: Unreconciled Amount (703000) is PKR ${amount ? amount[1] : "—"} — an outflow is missing (personal expenses, tax paid, gift, loan) or an asset was sold. Fix it in FBR before saving.`;
+  }
+  // Per-field refusal lines: `923184 "..." -> unverified_target`.
+  const refusal = /^(.+?) -> ([a-z][a-z0-9_]*)( \(column: [^)]*\))?$/.exec(
+    message,
+  );
+  if (refusal) {
+    return `${refusal[1]} (skipped: ${tokenWords(refusal[2])})${refusal[3] || ""}`;
+  }
+  // Summaries that list skipped tokens: "1 unverified_target".
+  if (message.includes("skipped: ")) {
+    message = message.replace(/\b[a-z]+(?:_[a-z]+)+\b/g, tokenWords);
+  }
+  // Raw check figures: (703000=-20490000) → (703000 = -20,490,000).
+  message = message.replace(
+    /\((\d{4,6})=(-?\d+)\)/g,
+    (_match, code, num) => `(${code} = ${Number(num).toLocaleString("en-US")})`,
+  );
+  return message;
+}
 
 let launchState = {
   flow: "fbr",
@@ -26,12 +106,73 @@ function isFbrFlow() {
   return launchState.flow === "fbr";
 }
 
+/// Split a raw status string into a user-facing headline, an optional
+/// next-step instruction and optional technical detail. Short plain messages
+/// pass through untouched; long technical pauses keep their full text in the
+/// details panel so nothing is lost for support or review.
+function presentStatus(rawMessage) {
+  const message = friendlyMessage(rawMessage);
+  // When anything was rewritten or cut, the untouched original stays available
+  // under Show technical details (support still sees exactly what happened).
+  const rawDetail = message !== rawMessage ? rawMessage : undefined;
+  if (/^Could not reach TaxRocket\./.test(message)) {
+    return {
+      headline: message,
+      next: "Open this agent from TaxRocket (Open Desktop Agent), then try again.",
+      detail: rawDetail,
+    };
+  }
+  const pauseMatch =
+    /^(\d+\/\d+) approved field\(s\) were entered and read back, but the return is not complete:\s*([\s\S]*)$/.exec(
+      message,
+    );
+  if (pauseMatch) {
+    return {
+      headline: `${pauseMatch[1]} approved fields were entered and read back, but the return is not complete yet.`,
+      next: "Review the reason in the technical details with your client, correct the row in the FBR window, then press Save in FBR yourself and confirm row 703000 shows 0. Nothing was saved, submitted or paid.",
+      detail: rawDetail || message,
+    };
+  }
+  if (message.length > 220) {
+    const firstStop = message.indexOf(". ");
+    let cut = firstStop > 40 && firstStop < 220 ? firstStop + 1 : 220;
+    let head = message.slice(0, cut);
+    if (cut < message.length) {
+      // Never cut mid-word.
+      const space = head.lastIndexOf(" ");
+      if (space > 160) head = head.slice(0, space);
+      return { headline: `${head.trim()}…`, detail: rawDetail || message };
+    }
+  }
+  return { headline: message, detail: rawDetail };
+}
+
 function setStatus(kind, message) {
+  // Announced sign-in windows count as an open portal for Support tools.
+  if (/Opening (FBR|e-SRB|portal) sign-in now|login opened/i.test(message)) {
+    markPortalOpened();
+  }
+  const view = presentStatus(message);
   statusCard.className = `status status-${kind}`;
-  statusCard.textContent = message;
-  if (statusHistory.lastElementChild?.textContent !== message) {
+  statusCard.textContent = view.headline;
+  if (view.next) {
+    statusNext.hidden = false;
+    statusNext.textContent = view.next;
+  } else {
+    statusNext.hidden = true;
+    statusNext.textContent = "";
+  }
+  if (view.detail) {
+    statusDetailWrap.hidden = false;
+    statusDetail.textContent = view.detail;
+  } else {
+    statusDetailWrap.hidden = true;
+    statusDetail.textContent = "";
+  }
+  if (statusHistory.lastElementChild?.textContent !== view.headline) {
     const entry = document.createElement("li");
-    entry.textContent = message;
+    entry.textContent = view.headline;
+    entry.dataset.kind = kind;
     statusHistory.appendChild(entry);
     while (statusHistory.children.length > 12)
       statusHistory.firstElementChild.remove();
@@ -39,7 +180,6 @@ function setStatus(kind, message) {
 }
 
 function renderLaunchState(nextState) {
-  agentBuild.textContent = `Build: ${nextState?.agentBuild || "unknown — restart the updated agent"}`;
   const incomingFlow = String(nextState?.flow || "").toLowerCase();
   launchState = {
     flow:
@@ -56,6 +196,9 @@ function renderLaunchState(nextState) {
   if (accountReferenceInput.value !== launchState.accountReference) {
     accountReferenceInput.value = launchState.accountReference;
   }
+  // The field only appears once TaxRocket has supplied the number, and it is
+  // read-only — the value is never typed by hand.
+  cnicGroup.hidden = !launchState.accountReference;
 
   openLoginButton.textContent = isSrbFlow()
     ? "Show e-SRB window"
@@ -66,8 +209,11 @@ function renderLaunchState(nextState) {
     ? "Export e-SRB structure"
     : "Export IRIS structure";
 
-  apiBaseUrl.textContent = launchState.apiBaseUrl || "Not connected";
-  tokenState.textContent = launchState.token ? "Ready" : "Not received";
+  // While nothing is bound yet, the start instruction becomes the visible CTA.
+  startCta.classList.toggle(
+    "cta-box",
+    !(launchState.token && launchState.apiBaseUrl),
+  );
 
   if (launchState.token && launchState.apiBaseUrl) {
     setStatus(
@@ -123,6 +269,7 @@ openLoginButton.addEventListener("click", async () => {
           ? "Official Iris login opened. Finish the local sign-in there and this trusted device will be marked ready automatically."
           : "Official portal login opened. Finish sign-in there and this trusted device will be marked ready automatically.",
     );
+    markPortalOpened();
   } catch (error) {
     setStatus(
       "error",
@@ -147,8 +294,9 @@ exportInspectionButton.addEventListener("click", async () => {
       error instanceof Error ? error.message : "Export failed.",
     );
   } finally {
-    exportInspectionButton.disabled = false;
+    syncExportButton();
   }
 });
 
+syncExportButton();
 bootstrap();

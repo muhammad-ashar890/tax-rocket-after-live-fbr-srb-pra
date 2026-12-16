@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth/next";
 import { NextResponse } from "next/server";
 
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import {
   isInlineRenderableMimeType,
@@ -23,6 +24,10 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
   if (!email) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  // Sales Tax module gate — see lib/feature-flags.ts.
+  if (!SALES_TAX_ENABLED) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
   const user = await prisma.user.findUnique({

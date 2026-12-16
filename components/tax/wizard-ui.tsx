@@ -546,7 +546,7 @@ function SummaryRow({
         </dd>
       </div>
       {hasDetails && isOpen && (
-        <div className="pt-2 pb-1 pl-3 border-l-2 border-[#376952]/20 space-y-1.5 mt-1.5 mb-2 animate-in fade-in slide-in-from-top-1">
+        <div className="pt-2 pb-1 pl-3 border-l-2 border-[#094b30]/20 space-y-1.5 mt-1.5 mb-2 animate-in fade-in slide-in-from-top-1">
           {row.details!.map((detail, i) => (
             <div
               key={detail.label || i}

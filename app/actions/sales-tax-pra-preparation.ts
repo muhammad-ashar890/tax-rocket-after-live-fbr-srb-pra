@@ -7,6 +7,7 @@ import { getServerSession } from "next-auth/next";
 import type { Prisma } from "@prisma/client";
 
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import {
@@ -70,6 +71,8 @@ const EVIDENCE_CATEGORY_VALUES = new Set<string>(PRA_EVIDENCE_CATEGORIES);
 type ActionError = { success: false; error: string };
 
 async function currentUserId(): Promise<string | null> {
+  // Sales Tax module gate — see lib/feature-flags.ts.
+  if (!SALES_TAX_ENABLED) throw new Error("Not available");
   const session = await getServerSession(authOptions);
   if (!session?.user?.email) return null;
   const user = await prisma.user.findUnique({

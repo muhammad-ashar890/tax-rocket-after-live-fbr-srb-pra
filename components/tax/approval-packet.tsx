@@ -46,9 +46,9 @@ export function ApprovalPacket({
   };
 
   return (
-    <div className="p-5 sm:p-6 bg-[#376952]/[0.02]">
+    <div className="p-5 sm:p-6 bg-[#094b30]/[0.02]">
       <div className="flex items-center gap-2 mb-2">
-        <ShieldCheck className="h-5 w-5 text-[#376952]" />
+        <ShieldCheck className="h-5 w-5 text-[#094b30]" />
         <h2 className="text-lg font-semibold text-gray-800">
           {prePacketApproval
             ? "Approve for Packet Generation"
@@ -77,7 +77,7 @@ export function ApprovalPacket({
       <div
         className={`rounded-xl border p-4 transition-colors ${
           isApproved
-            ? "border-[#376952] bg-white shadow-sm"
+            ? "border-[#094b30] bg-white shadow-sm"
             : "border-gray-200 bg-white"
         }`}
       >
@@ -85,7 +85,7 @@ export function ApprovalPacket({
           <div className="relative flex items-center pt-0.5">
             <input
               type="checkbox"
-              className="peer h-5 w-5 cursor-pointer appearance-none rounded-md border-2 border-gray-300 checked:border-[#376952] checked:bg-[#376952] transition-all"
+              className="peer h-5 w-5 cursor-pointer appearance-none rounded-md border-2 border-gray-300 checked:border-[#094b30] checked:bg-[#094b30] transition-all"
               checked={isApproved}
               disabled={approvalLocked || !approvalReady || isSavingApproval}
               onChange={(e) => void handleChange(e.target.checked)}
@@ -94,7 +94,7 @@ export function ApprovalPacket({
           </div>
           <div>
             <p
-              className={`text-sm font-medium ${isApproved ? "text-[#376952]" : "text-gray-700"}`}
+              className={`text-sm font-medium ${isApproved ? "text-[#094b30]" : "text-gray-700"}`}
             >
               {approvalLocked
                 ? "Approval locked for the generated packet"

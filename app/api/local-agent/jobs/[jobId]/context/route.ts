@@ -3,6 +3,7 @@ import { capitalGainPacketValidationError } from "@/lib/tax/capital-gain-packet-
 import { dividendPacketValidationError } from "@/lib/tax/dividend-packet-validation";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { loadSalesTaxFbrContext } from "@/lib/sales-tax/fbr-server-loader";
 import { loadSalesTaxSrbContext } from "@/lib/sales-tax/srb/server-loader";
 import {
@@ -11,6 +12,7 @@ import {
 } from "@/lib/sales-tax/rules/srb-services";
 import {
   hashToken,
+  isAnySalesTaxJobType,
   isSalesTaxJobType,
   isSrbJobType,
   JOB_SCOPES,
@@ -32,7 +34,8 @@ import { flattenPortalFieldMap } from "@/lib/tax/portal-field-map";
 /**
  * GET /api/local-agent/jobs/[jobId]/context
  * Electron agent fetches filing packet context including portalFieldMap
- * Query: ?deviceToken=xxx
+ * Auth: Authorization: Bearer <deviceToken> or x-device-token header
+ *   (query-string token intentionally not accepted — tokens must not land in URLs)
  *
  * Returns snapshot with portalFieldMap for IRIS filling
  */
@@ -42,13 +45,11 @@ export async function GET(
 ) {
   try {
     const { jobId } = await params;
-    const { searchParams } = new URL(req.url);
     const authHeader = req.headers.get("authorization") || "";
     const bearerToken = authHeader.startsWith("Bearer ")
       ? authHeader.slice(7).trim()
       : "";
     const deviceToken =
-      searchParams.get("deviceToken") ||
       req.headers.get("x-device-token") ||
       bearerToken;
 
@@ -57,7 +58,7 @@ export async function GET(
         {
           success: false,
           ok: false,
-          error: "deviceToken required (query, x-device-token or Bearer)",
+          error: "deviceToken required (x-device-token or Bearer)",
         },
         { status: 400 },
       );
@@ -96,6 +97,16 @@ export async function GET(
     });
 
     if (!job) {
+      return NextResponse.json(
+        { success: false, error: "Job not found" },
+        { status: 404 },
+      );
+    }
+
+    // Sales Tax module gate — see lib/feature-flags.ts. Sales-tax jobs (FBR
+    // goods or SRB) are refused while the module is off; income-tax jobs are
+    // unaffected.
+    if (!SALES_TAX_ENABLED && isAnySalesTaxJobType(job.jobType)) {
       return NextResponse.json(
         { success: false, error: "Job not found" },
         { status: 404 },

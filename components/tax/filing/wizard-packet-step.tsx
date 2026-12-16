@@ -350,7 +350,7 @@ export function WizardPacketStep({
               )
             }
             disabled={generatingPacket || !draftId}
-            className="gap-2 bg-[#376952] text-white hover:bg-[#2e5a44]"
+            className="gap-2 bg-[#094b30] text-white hover:bg-[#073b26]"
           >
             {generatingPacket ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -612,7 +612,7 @@ export function WizardPacketStep({
       <div
         className={`rounded-xl border p-4 transition-colors ${
           irisLoginConfirmed
-            ? "border-[#376952] bg-white shadow-sm"
+            ? "border-[#094b30] bg-white shadow-sm"
             : "border-gray-200 bg-white"
         }`}
       >
@@ -621,7 +621,7 @@ export function WizardPacketStep({
             type="checkbox"
             checked={irisLoginConfirmed}
             onChange={(e) => onIrisLoginChange(e.target.checked)}
-            className="mt-0.5 h-5 w-5 shrink-0 accent-[#376952]"
+            className="mt-0.5 h-5 w-5 shrink-0 accent-[#094b30]"
           />
           <div>
             <p className="text-sm font-medium text-gray-700">
@@ -633,7 +633,7 @@ export function WizardPacketStep({
               your own Iris credentials. No login yet? Create it first via the{" "}
               <Link
                 href="/tax/guide#ntn-cnic"
-                className="font-medium text-[#376952] hover:underline"
+                className="font-medium text-[#094b30] hover:underline"
               >
                 NTN / CNIC Guide
               </Link>

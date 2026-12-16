@@ -545,7 +545,7 @@ export function FbrConnectStep({
               type="checkbox"
               checked={rule14Acked}
               onChange={(e) => setRule14Acked(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[#376952]"
+              className="mt-0.5 h-4 w-4 accent-[#094b30]"
             />
             <span>
               I confirm I have Commissioner Inland Revenue permission (or an open
@@ -647,7 +647,7 @@ export function FbrConnectStep({
                     type="checkbox"
                     checked={installedAck}
                     onChange={(e) => setInstalledAck(e.target.checked)}
-                    className="h-4 w-4 accent-[#376952]"
+                    className="h-4 w-4 accent-[#094b30]"
                   />
                   I have TR Filing Agent installed on this computer.
                 </label>
@@ -785,7 +785,7 @@ export function FbrConnectStep({
                     <label className="flex cursor-pointer items-start gap-2 text-xs">
                       <input
                         type="checkbox"
-                        className="mt-0.5 h-4 w-4 accent-[#376952]"
+                        className="mt-0.5 h-4 w-4 accent-[#094b30]"
                         checked={reviewAcked}
                         onChange={(e) => setReviewAcked(e.target.checked)}
                       />
@@ -968,7 +968,7 @@ export function FbrConnectStep({
                     type="checkbox"
                     checked={confirmManualSubmit}
                     onChange={(e) => setConfirmManualSubmit(e.target.checked)}
-                    className="h-4 w-4 accent-[#376952]"
+                    className="h-4 w-4 accent-[#094b30]"
                   />
                   I confirm I have filed this return inside FBR IRIS.
                 </label>

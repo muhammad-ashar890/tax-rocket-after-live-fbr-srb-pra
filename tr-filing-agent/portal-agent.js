@@ -31,8 +31,17 @@ function createStateStore({ app, fs, path, safeStorage }) {
     return path.join(app.getPath("userData"), "agent-state.json");
   }
 
+  // One-time warning when encryption is unavailable: operator should know the
+  // state file is plaintext on disk (OS keychain missing/blocked).
+  let warnedPlaintextState = false;
   function encryptJson(value) {
     if (!safeStorage?.isEncryptionAvailable?.()) {
+      if (!warnedPlaintextState) {
+        warnedPlaintextState = true;
+        console.warn(
+          "[agent] OS keychain unavailable — agent-state.json is stored WITHOUT encryption.",
+        );
+      }
       return JSON.stringify(value);
     }
 

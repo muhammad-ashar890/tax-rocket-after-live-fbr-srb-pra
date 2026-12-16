@@ -74,7 +74,7 @@ function ToggleRow({
         onClick={() => onChange(!checked)}
         disabled={disabled}
         className={`relative inline-flex h-6 w-11 shrink-0 self-start rounded-full border-2 border-transparent transition-colors sm:self-auto ${
-          checked ? "bg-[#376952]" : "bg-gray-200"
+          checked ? "bg-[#094b30]" : "bg-gray-200"
         } ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
       >
         <span
@@ -164,7 +164,7 @@ export default function SettingsPage() {
   };
 
   const inputCls =
-    "h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm outline-none transition-colors placeholder:text-gray-400 focus:border-[#376952] focus:ring-2 focus:ring-[#376952]/20";
+    "h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm outline-none transition-colors placeholder:text-gray-400 focus:border-[#094b30] focus:ring-2 focus:ring-[#094b30]/20";
 
   const labelCls = "mb-1.5 block text-xs font-medium text-gray-500";
 
@@ -185,7 +185,7 @@ export default function SettingsPage() {
             pattern: solid icon chip + title + subtitle, side by side.
             Kept consistent with the Profile page. ── */}
         <div className="mb-6 flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#376952] text-white shadow-sm">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#094b30] text-white shadow-sm">
             <SettingsIcon className="h-5 w-5" />
           </span>
           <div>
@@ -284,7 +284,7 @@ export default function SettingsPage() {
                 <div className="space-y-3">
                   <div className="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-start gap-3">
-                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#376952]/10 text-[#376952]">
+                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#094b30]/10 text-[#094b30]">
                         <ShieldCheck className="h-4 w-4" />
                       </span>
                       <div>
@@ -296,7 +296,7 @@ export default function SettingsPage() {
                         </div>
                       </div>
                     </div>
-                    <span className="w-fit self-start rounded-full border border-[#376952]/30 bg-[#376952]/10 px-2.5 py-1 text-xs font-medium text-[#376952] sm:self-auto">
+                    <span className="w-fit self-start rounded-full border border-[#094b30]/30 bg-[#094b30]/10 px-2.5 py-1 text-xs font-medium text-[#094b30] sm:self-auto">
                       Active
                     </span>
                   </div>
@@ -366,7 +366,7 @@ export default function SettingsPage() {
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="inline-flex w-fit items-center justify-center gap-1.5 rounded-lg bg-[#376952] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#2e5a44] disabled:opacity-50"
+              className="inline-flex w-fit items-center justify-center gap-1.5 rounded-lg bg-[#094b30] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#073b26] disabled:opacity-50"
             >
               {saving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -376,7 +376,7 @@ export default function SettingsPage() {
               {saving ? "Saving…" : "Save changes"}
             </button>
             {saved && (
-              <span className="flex items-center gap-1.5 text-sm text-[#376952]">
+              <span className="flex items-center gap-1.5 text-sm text-[#094b30]">
                 <CheckCircle2 className="h-4 w-4" />
                 Settings saved
               </span>

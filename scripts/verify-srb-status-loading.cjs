@@ -31,6 +31,7 @@ const prisma = {
 };
 const originalLoad = Module._load;
 Module._load = function (request, parent, isMain) {
+  if (request === "@/lib/feature-flags") return { SALES_TAX_ENABLED: true };
   if (request === "@/lib/prisma") return { prisma };
   if (request === "@/lib/tax/fbr-desktop") return { hashToken: (x) => x, JOB_STATUSES: { CREATED: "created", OFFERED_TO_DEVICE: "offered" }, JOB_TYPES: { SRB_DRY_RUN: "srb_dry_run", SRB_ASSISTED_FILING: "srb_assisted_filing" } };
   if (request === "next/server") return { NextResponse: { json: (data, opts = {}) => ({ data, status: opts.status || 200 }) } };

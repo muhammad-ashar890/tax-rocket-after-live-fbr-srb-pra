@@ -215,7 +215,7 @@ export default function ProfilePage() {
   }, [form]);
 
   const inputCls = (field: string, hasIcon = false, isDisabled = false) =>
-    `h-10 w-full rounded-lg border ${isDisabled ? "bg-gray-50 text-gray-500 cursor-not-allowed" : "bg-white text-foreground"} ${hasIcon ? "pl-9 pr-3" : "px-3"} text-sm outline-none transition-colors placeholder:text-gray-400 focus:border-[#376952] focus:ring-2 focus:ring-[#376952]/20 ${
+    `h-10 w-full rounded-lg border ${isDisabled ? "bg-gray-50 text-gray-500 cursor-not-allowed" : "bg-white text-foreground"} ${hasIcon ? "pl-9 pr-3" : "px-3"} text-sm outline-none transition-colors placeholder:text-gray-400 focus:border-[#094b30] focus:ring-2 focus:ring-[#094b30]/20 ${
       errors[field] ? "border-red-500" : "border-gray-200"
     }`;
 
@@ -235,7 +235,7 @@ export default function ProfilePage() {
   );
 
   const iconChip = (Icon: typeof UserRound) => (
-    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#376952]/10 text-[#376952]">
+    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#094b30]/10 text-[#094b30]">
       <Icon className="h-4 w-4" />
     </span>
   );
@@ -246,7 +246,7 @@ export default function ProfilePage() {
 
       <div className="lg:min-w-0">
         <div className="mb-6 flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#376952] text-white shadow-sm">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#094b30] text-white shadow-sm">
             <UserRound className="h-5 w-5" />
           </span>
           <div>
@@ -260,13 +260,13 @@ export default function ProfilePage() {
         </div>
 
         <div className="w-full space-y-6">
-          <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-gradient-to-br from-[#376952]/10 via-white to-white p-6 shadow-sm">
-            <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#376952]/10 blur-3xl" />
+          <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-gradient-to-br from-[#094b30]/10 via-white to-white p-6 shadow-sm">
+            <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#094b30]/10 blur-3xl" />
             <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
                 <div className="flex shrink-0 flex-col items-center">
                   <div className="relative">
-                    <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-[#376952]/10 ring-4 ring-[#376952]/20">
+                    <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-[#094b30]/10 ring-4 ring-[#094b30]/20">
                       {avatarUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -275,7 +275,7 @@ export default function ProfilePage() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <UserRound className="h-9 w-9 text-[#376952]" />
+                        <UserRound className="h-9 w-9 text-[#094b30]" />
                       )}
                     </div>
                     <input
@@ -290,7 +290,7 @@ export default function ProfilePage() {
                       onClick={handleAvatarClick}
                       aria-label="Upload profile photo"
                       disabled={uploadingAvatar}
-                      className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#376952] text-white shadow-sm transition-colors hover:bg-[#2e5a44] disabled:cursor-wait disabled:opacity-60"
+                      className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#094b30] text-white shadow-sm transition-colors hover:bg-[#073b26] disabled:cursor-wait disabled:opacity-60"
                     >
                       <Camera className="h-3.5 w-3.5" />
                     </button>
@@ -321,13 +321,13 @@ export default function ProfilePage() {
                   <span className="font-medium text-gray-600">
                     Profile completeness
                   </span>
-                  <span className="font-semibold text-[#376952]">
+                  <span className="font-semibold text-[#094b30]">
                     {completeness}%
                   </span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
                   <div
-                    className="h-full rounded-full bg-[#376952] transition-all duration-500 ease-out"
+                    className="h-full rounded-full bg-[#094b30] transition-all duration-500 ease-out"
                     style={{ width: `${completeness}%` }}
                   />
                 </div>
@@ -490,7 +490,7 @@ export default function ProfilePage() {
                   <label className={labelCls}>Default Tax Year</label>
                   <div className="relative">
                     <select
-                      className={`h-10 w-full appearance-none rounded-lg border bg-white px-3 pr-9 text-sm outline-none transition-colors focus:border-[#376952] focus:ring-2 focus:ring-[#376952]/20 ${
+                      className={`h-10 w-full appearance-none rounded-lg border bg-white px-3 pr-9 text-sm outline-none transition-colors focus:border-[#094b30] focus:ring-2 focus:ring-[#094b30]/20 ${
                         errors.taxYear ? "border-red-500" : "border-gray-200"
                       }`}
                       value={form.taxYear}
@@ -512,7 +512,7 @@ export default function ProfilePage() {
           {/* ── Action Bar ── */}
           <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-end">
             {saved && (
-              <span className="flex items-center gap-1.5 text-sm text-[#376952] sm:mr-auto">
+              <span className="flex items-center gap-1.5 text-sm text-[#094b30] sm:mr-auto">
                 <CheckCircle2 className="h-4 w-4" />
                 Profile saved successfully
               </span>
@@ -529,7 +529,7 @@ export default function ProfilePage() {
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#376952] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#2e5a44] disabled:opacity-50 sm:flex-none"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#094b30] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#073b26] disabled:opacity-50 sm:flex-none"
               >
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                 {saving ? "Saving…" : "Save Changes"}

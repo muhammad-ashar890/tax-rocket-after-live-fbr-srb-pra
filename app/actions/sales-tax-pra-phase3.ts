@@ -1,10 +1,14 @@
 'use server';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/lib/auth';
 import { getPraCalculationSnapshotAction } from '@/app/actions/sales-tax-pra-calculation';
 import { buildPraOrdinaryWorking, type PraOrdinaryDecision } from '@/lib/sales-tax/pra/phase3-working';
 
 /** Re-read the owner-scoped server snapshot; client figures can never be used. */
 export async function calculatePraOrdinaryWorkingAction(input:{draftId:string;fingerprint:string;periodStart:string;periodEnd:string;cap:'ordinary-80-assumed'|'no-cap-assumed';decisions:Record<string,PraOrdinaryDecision>;otherCases:'none-reported'|'present'|'unsure';recordCompleteness:'complete-declared'|'unsure'}) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.email) return {success:false as const,error:'Sign in to prepare the working paper.'};
     if(!input || typeof input.draftId!=='string' || !/^[a-f0-9]{64}$/.test(input.fingerprint || '')) return {success:false as const,error:'Invalid working-paper request.'};
     const snapshot=await getPraCalculationSnapshotAction(input.draftId);
     if(snapshot.success === false) return {success:false as const,error:snapshot.error};

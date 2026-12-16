@@ -7,7 +7,7 @@
   scrollbar-width: thin;
 }
 .bank-table-scroll:hover {
-  scrollbar-color: #376952 #e8eee9;
+  scrollbar-color: #094b30 #e8eee9;
 }
 .bank-table-scroll::-webkit-scrollbar {
   height: 8px;
@@ -23,7 +23,7 @@
   background: #e8eee9;
 }
 .bank-table-scroll:hover::-webkit-scrollbar-thumb {
-  background: #376952;
+  background: #094b30;
 }
 
 @tailwind components;
@@ -40,7 +40,7 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222 20% 14%;
 
-    --primary: 152 45% 24%;
+    --primary: 155.5 78.6% 16.5%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 210 20% 96%;
@@ -57,12 +57,12 @@
 
     --border: 214 18% 88%;
     --input: 214 18% 88%;
-    --ring: 152 45% 24%;
+    --ring: 155.5 78.6% 16.5%;
 
     --radius: 0.75rem;
 
     /* ── TaxRocket cultural / semantic tokens ── */
-    --amanah: 152 45% 24%;
+    --amanah: 155.5 78.6% 16.5%;
     --amanah-foreground: 0 0% 100%;
 
     --mizan: 38 65% 62%;

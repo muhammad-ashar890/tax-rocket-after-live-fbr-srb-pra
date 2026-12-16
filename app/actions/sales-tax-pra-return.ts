@@ -3,12 +3,15 @@
 import { getServerSession } from "next-auth/next";
 import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import { validateRequestedPeriod } from "@/lib/sales-tax/profile";
 import { capitalKey } from "@/lib/sales-tax/pra/capital-ledger";
 import { canLinkPraDraft, praMonthBounds, praRegistrationKey } from "@/lib/sales-tax/pra/return-link";
 
 async function ownerId() {
+  // Sales Tax module gate — see lib/feature-flags.ts.
+  if (!SALES_TAX_ENABLED) throw new Error("Not available");
   const session = await getServerSession(authOptions);
   if (!session?.user?.email) return null;
   return (await prisma.user.findUnique({ where: { email: session.user.email }, select: { id: true } }))?.id ?? null;

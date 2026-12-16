@@ -56,7 +56,7 @@ const db = {
 db.$transaction = async (fn) => fn(db); // Unit-test fake, not a real database transaction.
 const actions = load('app/actions/sales-tax-pra-workpapers.ts', {
   'next/cache': { revalidatePath() {} }, 'next-auth/next': { getServerSession: async () => session ? { user: { email: session } } : null },
-  '@/lib/auth': { authOptions: {} }, '@/lib/prisma': { prisma: db }, '@/lib/sales-tax/pra/rollout': { PRA_PREPARATION_WORKSPACE_ENABLED: true }, '@/lib/sales-tax/pra/workpapers': work,
+  '@/lib/feature-flags':{SALES_TAX_ENABLED:true},'@/lib/auth': { authOptions: {} }, '@/lib/prisma': { prisma: db }, '@/lib/sales-tax/pra/rollout': { PRA_PREPARATION_WORKSPACE_ENABLED: true }, '@/lib/sales-tax/pra/workpapers': work,
   // Spreadsheet import has its own suites (verify-pra-invoice-sheet, verify-pra-invoice-import-postgres).
   '@/lib/sales-tax/pra/invoice-sheet': { MAX_PRA_IMPORT_BYTES: 4 * 1024 * 1024, parsePraInvoiceImport: async () => ({ ok: false, error: 'Stubbed sheet reader', rowErrors: [] }) },
 });

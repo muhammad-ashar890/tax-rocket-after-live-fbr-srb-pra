@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth/next";
 
 import { createNotification } from "@/app/actions/notifications";
 import { authOptions } from "@/lib/auth";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import { loadSalesTaxFbrContext } from "@/lib/sales-tax/fbr-server-loader";
 import type { SalesTaxFbrReadiness } from "@/lib/sales-tax/fbr-portal-map";
@@ -106,6 +107,8 @@ const ACTIVE_JOB_STATUSES = [
 ];
 
 async function requireUserId(): Promise<string> {
+  // Sales Tax module gate — see lib/feature-flags.ts.
+  if (!SALES_TAX_ENABLED) throw new Error("Not available");
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
   if (!email) throw new Error("Unauthorized");

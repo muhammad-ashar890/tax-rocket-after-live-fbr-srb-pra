@@ -51,6 +51,35 @@ module.exports = {
         khewra: "hsl(var(--khewra))",
         risk: "hsl(var(--risk))",
         daftar: "hsl(var(--daftar))",
+        // Brand-green scale derived from the TaxRocket logo base #094b30
+        // (same hue family; light tints → deep shades so text-on-tint pairs
+        // keep their contrast).
+        emerald: {
+          50: "#f0f9f5",
+          100: "#e2f3ec",
+          200: "#c8eadc",
+          300: "#a3e0c7",
+          400: "#75d7af",
+          500: "#42d79a",
+          600: "#20c582",
+          700: "#1ca06a",
+          800: "#1b7e56",
+          900: "#186244",
+          950: "#0f3324",
+        },
+        green: {
+          50: "#f0f9f5",
+          100: "#e2f3ec",
+          200: "#c8eadc",
+          300: "#a3e0c7",
+          400: "#75d7af",
+          500: "#42d79a",
+          600: "#20c582",
+          700: "#1ca06a",
+          800: "#1b7e56",
+          900: "#186244",
+          950: "#0f3324",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",

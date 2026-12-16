@@ -857,7 +857,7 @@ export function ManualInvoices({
                           checked,
                         );
                       }}
-                      className="h-3.5 w-3.5 accent-[#376952]"
+                      className="h-3.5 w-3.5 accent-[#094b30]"
                     />
                     Exempt from 4% Further Tax (S.R.O. 648(I)/2013 / 3rd Schedule / End Consumer)
                   </label>

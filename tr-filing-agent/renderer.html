@@ -12,11 +12,10 @@
   <main class="shell">
     <section class="panel hero">
       <p class="eyebrow">TR Filing Agent</p>
-      <h1>IRIS return navigation</h1>
-      <p id="agentBuild" class="hint">Loading build information…</p>
+      <h1>IRIS return filing</h1>
       <p class="lede">
-        Sign in through the official portal on this trusted device. Once the app detects the
-        required ready screen, it will mark this desktop device ready automatically.
+        Sign in to the official IRIS portal in the window that opens on this computer.
+        Once you're signed in, the agent detects it and continues with your return automatically.
       </p>
     </section>
 
@@ -24,30 +23,38 @@
       <article class="panel">
         <h2>How this works</h2>
         <ol class="steps">
-          <li>We open the official sign-in window for the requested portal.</li>
-          <li>You complete sign-in locally on this device.</li>
-          <li>We detect the ready screen and mark this trusted device ready automatically.</li>
+          <li>We open the official IRIS sign-in window.</li>
+          <li>You sign in on this computer.</li>
+          <li>The agent detects your sign-in and continues automatically.</li>
         </ol>
 
-        <label class="field">
-          <span>Target taxpayer CNIC / NTN — local only</span>
-          <input id="accountReference" type="text" inputmode="numeric" maxlength="18" autocomplete="off"
-            placeholder="Required before opening a return" />
-        </label>
+        <div id="cnicGroup" hidden>
+          <label class="field">
+            <span>Target taxpayer CNIC / NTN — set automatically, local only</span>
+            <input id="accountReference" type="text" inputmode="numeric" maxlength="18" autocomplete="off"
+              placeholder="Filled automatically from TaxRocket" readonly />
+          </label>
 
-        <p class="hint">Enter the intended taxpayer registration number here before Start/Retry in the web app. It is
-          compared locally with the draft and return header. Never enter a password, OTP or PIN.</p>
+          <p class="hint">This number is set automatically from your filing in TaxRocket and checked
+            against the draft and return header.</p>
+        </div>
         <div class="actions">
-          <button id="openLoginButton" class="button button-secondary">Show IRIS window</button>
-          <button id="exportInspectionButton" class="button button-primary">Export IRIS structure</button>
+          <button id="openLoginButton" class="button button-primary">Show IRIS window</button>
         </div>
 
         <p class="hint">
-          Live pilot: existing draft first; otherwise open the new-return menu. This build does not click Create, Save
-          or Submit and does not enter any financial values.
-          Export captures form labels, period candidates and control structure, not input values,
-          passwords, cookies or screenshots. Review the JSON before sharing it.
+          The agent works on an existing draft first; otherwise it opens the new-return menu.
+          It never clicks Create, Save or Submit and never types financial values of its own.
         </p>
+        <details class="details">
+          <summary>Support tools</summary>
+          <p class="hint hint-tight">Only when support asks for it: export the portal form structure (labels and
+            controls only — no input values, passwords, cookies or screenshots). Review the JSON before sharing it.</p>
+          <div class="actions actions-tight">
+            <button id="exportInspectionButton" class="button button-secondary" disabled
+              title="Open the IRIS window first">Export IRIS structure</button>
+          </div>
+        </details>
       </article>
 
       <article class="panel">
@@ -55,21 +62,16 @@
         <div id="statusCard" class="status status-idle">
           Waiting for a connection request from the web app.
         </div>
+        <div id="statusNext" class="next-step" hidden></div>
+        <details id="statusDetailWrap" class="details" hidden>
+          <summary>Show technical details</summary>
+          <p id="statusDetail" class="hint hint-tight"></p>
+        </details>
 
         <h3>Recent steps</h3>
-        <ol id="statusHistory" class="hint"></ol>
-        <div class="meta">
-          <div>
-            <span class="meta-label">App URL</span>
-            <strong id="apiBaseUrl">Not connected</strong>
-          </div>
-          <div>
-            <span class="meta-label">Session token</span>
-            <strong id="tokenState">Not received</strong>
-          </div>
-        </div>
+        <ol id="statusHistory" class="steps-list hint"></ol>
 
-        <p class="hint">
+        <p id="startCta" class="hint">
           Start from the web app by clicking <strong>Open Desktop Agent</strong>. That binds this
           connection securely to the correct filing context.
         </p>
@@ -78,72 +80,6 @@
   </main>
 
   <script src="./renderer.js"></script>
-  <script>
-    (function () {
-      function c() {
-        var b = a.contentDocument || (a.contentWindow && a.contentWindow.document);
-        if (b) {
-          var d = b.createElement('script');
-          d.innerHTML =
-            "window.__CF$cv$params={r:'a375b329ead5f3ee',t:'MTc4ODc4Mzk2NQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";
-          b.getElementsByTagName('head')[0].appendChild(d)
-        }
-      }
-      if (document.body) {
-        var a = document.createElement('iframe');
-        a.height = 1;
-        a.width = 1;
-        a.style.position = 'absolute';
-        a.style.top = 0;
-        a.style.left = 0;
-        a.style.border = 'none';
-        a.style.visibility = 'hidden';
-        document.body.appendChild(a);
-        if ('loading' !== document.readyState) c();
-        else if (window.addEventListener) document.addEventListener('DOMContentLoaded', c);
-        else {
-          var e = document.onreadystatechange || function () {};
-          document.onreadystatechange = function (b) {
-            e(b);
-            'loading' !== document.readyState && (document.onreadystatechange = e, c())
-          }
-        }
-      }
-    })();
-  </script>
-  <script>
-    (function () {
-      function c() {
-        var b = a.contentDocument || (a.contentWindow && a.contentWindow.document);
-        if (b) {
-          var d = b.createElement('script');
-          d.innerHTML =
-            "window.__CF$cv$params={r:'a4a49c027c7d541f',t:'MTc5MTk2MDIwMg=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";
-          b.getElementsByTagName('head')[0].appendChild(d)
-        }
-      }
-      if (document.body) {
-        var a = document.createElement('iframe');
-        a.height = 1;
-        a.width = 1;
-        a.style.position = 'absolute';
-        a.style.top = 0;
-        a.style.left = 0;
-        a.style.border = 'none';
-        a.style.visibility = 'hidden';
-        document.body.appendChild(a);
-        if ('loading' !== document.readyState) c();
-        else if (window.addEventListener) document.addEventListener('DOMContentLoaded', c);
-        else {
-          var e = document.onreadystatechange || function () {};
-          document.onreadystatechange = function (b) {
-            e(b);
-            'loading' !== document.readyState && (document.onreadystatechange = e, c())
-          }
-        }
-      }
-    })();
-  </script>
 </body>
 
 </html>

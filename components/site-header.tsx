@@ -176,7 +176,7 @@ export function SiteHeader() {
                       <button
                         type="button"
                         aria-label="Notifications"
-                        className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#376952] transition-colors hover:bg-[#376952]/10"
+                        className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#094b30] transition-colors hover:bg-[#094b30]/10"
                       >
                         <Bell className="h-[18px] w-[18px]" />
                         {unreadCount > 0 && (
@@ -229,7 +229,7 @@ export function SiteHeader() {
                     href="/tax/guide"
                     aria-label="Help"
                     title="Help & Guide"
-                    className="flex h-9 w-9 items-center justify-center rounded-full text-[#376952] transition-colors hover:bg-[#376952]/10"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-[#094b30] transition-colors hover:bg-[#094b30]/10"
                   >
                     <HelpCircle className="h-[18px] w-[18px]" />
                   </Link>
@@ -240,7 +240,7 @@ export function SiteHeader() {
                       <button
                         type="button"
                         aria-label="Account menu"
-                        className="ml-1 flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[#376952] text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+                        className="ml-1 flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[#094b30] text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
                       >
                         {userImage ? (
                           <img
@@ -268,7 +268,7 @@ export function SiteHeader() {
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
                         asChild
-                        className="cursor-pointer hover:bg-[#376952] hover:text-white focus:bg-[#376952] focus:text-white"
+                        className="cursor-pointer hover:bg-[#094b30] hover:text-white focus:bg-[#094b30] focus:text-white"
                       >
                         <Link
                           href="/tax/profile"
@@ -280,7 +280,7 @@ export function SiteHeader() {
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         asChild
-                        className="cursor-pointer hover:bg-[#376952] hover:text-white focus:bg-[#376952] focus:text-white"
+                        className="cursor-pointer hover:bg-[#094b30] hover:text-white focus:bg-[#094b30] focus:text-white"
                       >
                         <Link
                           href="/tax/settings"
@@ -311,7 +311,7 @@ export function SiteHeader() {
                   </Link>
                   <Link
                     href="/signup"
-                    className="rounded-lg bg-[#376952] px-3.5 py-1.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#2e5a44]"
+                    className="rounded-lg bg-[#094b30] px-3.5 py-1.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#073b26]"
                   >
                     Sign Up
                   </Link>
@@ -325,7 +325,7 @@ export function SiteHeader() {
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open menu"
-            className="ml-0.5 flex h-9 w-9 items-center justify-center rounded-full text-[#376952] transition-colors hover:bg-[#376952]/10 lg:hidden"
+            className="ml-0.5 flex h-9 w-9 items-center justify-center rounded-full text-[#094b30] transition-colors hover:bg-[#094b30]/10 lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>

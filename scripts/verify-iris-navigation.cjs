@@ -3398,6 +3398,9 @@ test("job log file keeps the earlier runs of a resumed job, so one file shows wh
   const ctx = sandbox(["writeJobLogToDisk"], {
     fs,
     path,
+    // This test exercises the job-log writer itself, so it opts into the
+    // debug-artifact flag that end-user runs leave off.
+    process: { env: { TAXROCKET_AGENT_DEBUG_ARTIFACTS: "1" } },
     __filename: "main.js",
     realPortalMode: true,
     AGENT_BUILD_TAG: "test-build",

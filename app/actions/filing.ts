@@ -9,6 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { createNotification } from "@/app/actions/notifications";
 import { generateFilingPacketAction } from "@/app/actions/packet";
 import { authOptions } from "@/lib/auth";
+import { BUSINESS_FILING_ENABLED } from "@/lib/feature-flags";
 import {
   FILING_STATUS,
   getApprovalBlockers,
@@ -135,6 +136,11 @@ function parseFilingDraftInput(
   }
 
   const incomeSources = formData.getAll("incomeSources").map(String);
+
+  // Business income is offered on individual filings; the "My Business /
+  // Client" product entry (gated by BUSINESS_FILING_ENABLED) is enforced in
+  // app/actions/business-intake.ts.
+  void BUSINESS_FILING_ENABLED;
   const rawSelections: Ty2026IncomeSelectionInput[] = [];
   try {
     for (const value of formData.getAll("incomeSubcategorySelections")) {

@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
+import { BUSINESS_FILING_ENABLED, SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -190,7 +190,7 @@ export function WizardSetupStep({
           title="Who is filing?"
           description="Are you filing for yourself or for your business?"
         />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className={`grid gap-4 ${BUSINESS_FILING_ENABLED ? "sm:grid-cols-2" : ""}`}>
           <BigChoiceCard
             icon={UserRound}
             title="Myself"
@@ -198,13 +198,15 @@ export function WizardSetupStep({
             selected={filerType === "myself"}
             onClick={() => onFilerTypeChange("myself")}
           />
-          <BigChoiceCard
-            icon={Briefcase}
-            title="My Business / Client"
-            description="Business or practitioner"
-            selected={filerType === "my_business"}
-            onClick={() => onFilerTypeChange("my_business")}
-          />
+          {BUSINESS_FILING_ENABLED && (
+            <BigChoiceCard
+              icon={Briefcase}
+              title="My Business / Client"
+              description="Business or practitioner"
+              selected={filerType === "my_business"}
+              onClick={() => onFilerTypeChange("my_business")}
+            />
+          )}
         </div>
       </div>
     );

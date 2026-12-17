@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   title: "TaxRocket",
   description:
     "Guided FBR tax filing — uploads, reconciliation, approval, and supervised filing.",
+  icons: {
+    icon: "/icon.svg",
+  },
 };
 
 export default function RootLayout({

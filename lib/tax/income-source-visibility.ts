@@ -2,10 +2,12 @@
  * Income-source card visibility for the filing wizard.
  *
  * Only the income types confirmed end-to-end are offered on new filings:
- * salary, pension, freelancer (services) and business. Every other card stays
+ * salary, pension, freelancer (services) and business income. (The separate
+ * "Who is filing? -> My Business / Client" product entry is gated by
+ * BUSINESS_FILING_ENABLED in the setup step, not here.) Every other card stays
  * in the wizard's option list (labels, summaries and tests depend on those
- * entries) but is filtered out of the grid unless a saved draft already
- * selected it — so older drafts can still review and untick those cards.
+ * entries) but is filtered out of the grid unless a saved draft already selected
+ * it — so older drafts can still review and untick those cards.
  *
  * Re-enable everything with NEXT_PUBLIC_TAXROCKET_ALL_INCOME_SOURCES=true
  * before a build — nothing is ever removed from the codebase. (The separate

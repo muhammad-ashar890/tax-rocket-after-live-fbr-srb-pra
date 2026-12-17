@@ -1,0 +1,39 @@
+diff --git a/app/actions/business-intake.ts b/app/actions/business-intake.ts
+index e83636b..9ca51e2 100644
+--- a/app/actions/business-intake.ts
++++ b/app/actions/business-intake.ts
+@@ -1,7 +1,6 @@
+ "use server";
+ import { getServerSession } from 'next-auth/next';
+ import { authOptions } from '@/lib/auth';
+-import { BUSINESS_FILING_ENABLED } from "@/lib/feature-flags";
+ import { prisma } from '@/lib/prisma';
+ import { mergeReviewedBusinessSchedules } from "@/lib/tax/business-reviewed-schedules";
+ import { checkBankOwnership } from '@/lib/tax/business-bank-ownership';
+@@ -21,7 +20,6 @@ async function owned(draftId: string) {
+   if (!session?.user?.email) throw new Error('Unauthorized');
+   const user = await prisma.user.findUnique({where:{email:session.user.email},select:{id:true}});
+   if (!user) throw new Error('Unauthorized');
+-  if (!BUSINESS_FILING_ENABLED) throw new Error('Business filing is currently unavailable');
+   const draft = await prisma.filingDraft.findFirst({where:{id:draftId,userId:user.id}});
+   if (!draft || draft.filerType !== 'myself' || draft.taxYear !== 2026 || !JSON.parse(draft.incomeSources).includes('business')) throw new Error('Supported business filing not found');
+   return draft;
+diff --git a/lib/tax/business-bank-categories.ts b/lib/tax/business-bank-categories.ts
+index f703682..bed58fc 100644
+--- a/lib/tax/business-bank-categories.ts
++++ b/lib/tax/business-bank-categories.ts
+@@ -1,6 +1,5 @@
+ import { isFourIncomeSourceSet } from "./four-income-source-set";
+ import type { MoneyInput } from "@/lib/money";
+-import { BUSINESS_FILING_ENABLED } from "@/lib/feature-flags";
+ 
+ export const BUSINESS_BANK_INCOME_CATEGORIES = ["BUSINESS_SALES", "BUSINESS_OTHER_RECEIPTS"] as const;
+ export const BUSINESS_BANK_EXPENSE_CATEGORIES = ["BUSINESS_COST_OF_SALES", "BUSINESS_OPERATING_EXPENSE"] as const;
+@@ -26,7 +25,6 @@ export function isBusinessBankCategory(value: unknown) {
+   return (BUSINESS_BANK_CATEGORIES as readonly string[]).includes(normalizeBankCategory(value));
+ }
+ export function isMyselfBusinessBankFlow(input: { taxYear?: number; filerType?: string | null; incomeSources?: string | string[] | null }) {
+-  if (!BUSINESS_FILING_ENABLED) return false;
+   if (input.taxYear !== 2026 || input.filerType !== "myself") return false;
+   try {
+     const sources = typeof input.incomeSources === "string" ? JSON.parse(input.incomeSources) : input.incomeSources;

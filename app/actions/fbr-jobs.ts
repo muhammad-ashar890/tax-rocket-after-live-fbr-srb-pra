@@ -197,6 +197,31 @@ export async function queueAssistedFilingJobAction(draftId: string) {
       };
     }
 
+    // One return per tax year: a return already on IRIS for this year must not
+    // be joined by a second one. The user opens the existing return from Filing
+    // History and amends it instead of filing a new one. The draft being
+    // submitted is excluded so amending the same return still goes through.
+    const alreadyFiledReturn = await prisma.filingDraft.findFirst({
+      where: {
+        userId: draft.userId,
+        taxYear: draft.taxYear,
+        id: { not: draft.id },
+        status: { not: "SUPERSEDED" },
+        OR: [
+          { status: { in: ["FILED", "SUBMITTED"] } },
+          { fbrConnections: { some: { status: "FILING_COMPLETED" } } },
+        ],
+      },
+      select: { id: true },
+      orderBy: { updatedAt: "desc" },
+    });
+    if (alreadyFiledReturn) {
+      return {
+        success: false,
+        error: `A return for Tax Year ${draft.taxYear} has already been filed. Open that return from Filing History and amend it rather than filing a new one.`,
+      };
+    }
+
     // Dry-run prerequisite removed per client decision (2026-09-05): the
     // pilot moves to real FBR IRIS testing, so assisted filing no longer
     // requires a completed tax_dry_run job first. Field validation now

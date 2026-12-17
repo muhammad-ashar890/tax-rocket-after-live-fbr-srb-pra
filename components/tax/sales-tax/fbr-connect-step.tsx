@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ConnectConfirmDialog } from "@/components/tax/connect-confirm-dialog";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -229,6 +230,8 @@ export function FbrConnectStep({
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [session, setSession] = useState<DesktopSession | null>(null);
+  const [connectConfirmOpen, setConnectConfirmOpen] = useState(false);
+  const [pendingDeepLink, setPendingDeepLink] = useState("");
   const [installedAck, setInstalledAck] = useState(false);
   const [reviewAcked, setReviewAcked] = useState(false);
   const [rule14Acked, setRule14Acked] = useState(false);
@@ -294,7 +297,9 @@ export function FbrConnectStep({
         return;
       }
       setSession(json.session as DesktopSession);
-      window.location.href = (json.session as DesktopSession).deepLink;
+      // H2-C: confirm in-app before the protocol hand-off.
+      setPendingDeepLink((json.session as DesktopSession).deepLink);
+      setConnectConfirmOpen(true);
       await loadState();
     } catch {
       onError("Could not connect to TR Filing Agent. Please try again.");
@@ -454,6 +459,17 @@ export function FbrConnectStep({
 
   return (
     <div className="space-y-6">
+      <ConnectConfirmDialog
+        open={connectConfirmOpen}
+        portalLabel="FBR"
+        onCancel={() => setConnectConfirmOpen(false)}
+        onConfirm={() => {
+          if (pendingDeepLink) {
+            window.location.href = pendingDeepLink;
+          }
+          setConnectConfirmOpen(false);
+        }}
+      />
       <div>
         <p className="text-xs font-medium uppercase tracking-wide text-amanah">
           Step {stepNumber} · File with FBR

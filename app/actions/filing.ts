@@ -903,12 +903,11 @@ export async function approveFilingDraftAction(draftId: string) {
       type: "FILING_STATUS",
       title: `Filing approved — Tax Year ${updatedDraft.taxYear}`,
       message: "Your filing packet is approved and ready for FBR Connect.",
-      link: `/tax/fbr-connect?draftId=${ownedDraftId}`,
+      link: `/tax/new?draftId=${ownedDraftId}`,
     });
 
     revalidatePath("/tax/dashboard");
     revalidatePath("/tax/history");
-    revalidatePath("/tax/fbr-connect");
 
     return { success: true };
   } catch (error) {
@@ -1024,7 +1023,6 @@ export async function invalidateFilingPipelineAction(
 
     revalidatePath("/tax/dashboard");
     revalidatePath("/tax/history");
-    revalidatePath("/tax/fbr-connect");
 
     return { success: true };
   } catch (error) {

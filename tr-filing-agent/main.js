@@ -17,6 +17,7 @@ const { AGENT_NAME, configureAppBranding, brandWindow } = require("./branding");
 configureAppBranding({ app, fs, path });
 const {
   createStateStore,
+  isApiBaseUrlAllowed,
   isBackendAllowed,
   isOriginAllowed,
   sanitizeBaseUrl,
@@ -336,8 +337,8 @@ function configurePortalChildWindows(windowInstance) {
       overrideBrowserWindowOptions: {
         title:
           launchState.flow === "srb"
-            ? `${AGENT_NAME} — e-SRB [${AGENT_BUILD_TAG}; status-fix-v1]`
-            : `${AGENT_NAME} — IRIS [${AGENT_BUILD_TAG}]`,
+            ? `${AGENT_NAME} — e-SRB`
+            : `${AGENT_NAME} — IRIS`,
         icon: path.join(__dirname, "assets", "icon.png"),
         autoHideMenuBar: true,
         webPreferences: {
@@ -352,8 +353,8 @@ function configurePortalChildWindows(windowInstance) {
   windowInstance.webContents.on("did-create-window", (child) => {
     const childTitle =
       launchState.flow === "srb"
-        ? `${AGENT_NAME} — e-SRB [${AGENT_BUILD_TAG}; status-fix-v1]`
-        : `${AGENT_NAME} — IRIS [${AGENT_BUILD_TAG}]`;
+        ? `${AGENT_NAME} — e-SRB`
+        : `${AGENT_NAME} — IRIS`;
     brandWindow(child, childTitle);
     child.taxRocketPartition = windowInstance.taxRocketPartition;
     loginWindow = child;
@@ -418,6 +419,63 @@ function getInstallationId() {
 
 function getApiBaseUrl() {
   return launchState.apiBaseUrl || loadAgentState().apiBaseUrl || "";
+}
+
+function normalizeConnectServer(value) {
+  return String(value || "").trim().replace(/\/+$/, "").toLowerCase();
+}
+
+/**
+ * HOLD-3 / M1: prove the launch nonce against the server named by the
+ * deep-link and fetch the allowlists that server wants the bridge to
+ * apply. Fail-closed: any error, the2-second timeout, or an invalid
+ * response means no connect.
+ */
+async function verifyLaunchNonceWithServer(apiBaseUrl, nonce) {
+  const base = String(apiBaseUrl || "").trim();
+  if (!base) {
+    return null;
+  }
+  let endpoint;
+  try {
+    endpoint = new URL(
+      "/api/fbr-connect/desktop/nonce/verify",
+      base,
+    ).toString();
+  } catch {
+    return null;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2000);
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nonce }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return null;
+    }
+    const data = await res.json();
+    if (!data || data.valid !== true) {
+      return null;
+    }
+    const allowedOrigins = Array.isArray(data.allowedOrigins)
+      ? data.allowedOrigins.filter((value) => typeof value === "string")
+      : [];
+    const backendAllowlist = Array.isArray(data.backendAllowlist)
+      ? data.backendAllowlist.filter((value) => typeof value === "string")
+      : [];
+    if (!allowedOrigins.length || !backendAllowlist.length) {
+      return null;
+    }
+    return { allowedOrigins, backendAllowlist };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function notifyRenderer(channel, payload) {
@@ -1518,6 +1576,13 @@ function applyLaunchUrl(rawValue) {
     pushStatus("error", "Unsupported connection flow. No portal was opened.");
     return false;
   }
+  if (!isApiBaseUrlAllowed(parsed.searchParams.get("apiBaseUrl") || "")) {
+    pushStatus(
+      "error",
+      "This connection request points at an untrusted server and was blocked.",
+    );
+    return false;
+  }
   if (
     sameLaunchAlreadyOpening(
       parsed.searchParams.get("token"),
@@ -1606,6 +1671,17 @@ function applyLaunchPayload(payload) {
   const payloadFlow = resolveLaunchFlow(payload?.flow);
   if (!payloadFlow) {
     pushStatus("error", "Unsupported connection flow. No portal was opened.");
+    return false;
+  }
+  if (
+    !isApiBaseUrlAllowed(
+      typeof payload?.apiBaseUrl === "string" ? payload.apiBaseUrl : "",
+    )
+  ) {
+    pushStatus(
+      "error",
+      "This connection request points at an untrusted server and was blocked.",
+    );
     return false;
   }
   if (
@@ -1800,8 +1876,8 @@ async function ensureWorkerWindow() {
     workerWindow = windowInstance;
     windowInstance.setTitle(
       launchState.flow === "srb"
-        ? `${AGENT_NAME} — e-SRB [${AGENT_BUILD_TAG}; status-fix-v1]`
-        : `${AGENT_NAME} — IRIS [${AGENT_BUILD_TAG}]`,
+        ? `${AGENT_NAME} — e-SRB`
+        : `${AGENT_NAME} — IRIS`,
     );
     windowInstance.show();
     return windowInstance;
@@ -7066,6 +7142,13 @@ async function runRealIrisAutofill(jobContext, job, mode) {
         "real_autofill_business_details_skipped",
         "Business Details: not attempted because the run stopped for a safety reason.",
       );
+      // Surface the skip as the outcome so the review panel shows WHY the
+      // add attempt never ran instead of only the later readback condition.
+      businessDetailsOutcome = {
+        ok: false,
+        status: "skipped",
+        reason: "add_not_attempted_run_stopped",
+      };
     } else {
       try {
         businessDetailsOutcome = await irisBusinessDetailsDriver.fillBusinessDetailsTab(
@@ -7845,7 +7928,7 @@ async function runRealIrisAutofill(jobContext, job, mode) {
         (capitalGainFinalTaxOutcome.results || []).length > 0,
     );
     const blockedBy = businessDetailsPending
-      ? `Business Details is not verified (${businessDetailsReadback?.reason || businessDetailsOutcome?.reason || "not reached"})`
+      ? `Business Details is not verified (${(businessDetailsOutcome && !businessDetailsOutcome.ok ? businessDetailsOutcome.reason : null) || businessDetailsReadback?.reason || businessDetailsOutcome?.reason || "not reached"})`
       : wealthReviewRequired
         ? (otherSourcesPreviousReturn && !otherSourcesPreviousReturn.ok ? otherSourcesPreviousReturn.reason : bankProfitWealthCheck && !bankProfitWealthCheck.ok ? bankProfitWealthCheck.reason : dividendWealthCheck && !dividendWealthCheck.ok ? dividendWealthCheck.reason : capitalGainWealthCheck && !capitalGainWealthCheck.ok ? capitalGainWealthCheck.reason : `Wealth reconciliation is not balanced (703000=${wealthReconciliationCheck.unreconciled}); resolve the evidenced missing inflow/outflow in FBR before saving or submitting`)
       : stopped
@@ -8329,7 +8412,7 @@ async function runRealIrisAutofill(jobContext, job, mode) {
     ? describeBankProfitFailure(bankProfitOutcome.reason, bankProfitOutcome.detail)
     : "";
   const pauseMessage = businessDetailsPending
-    ? `Numeric fields: ${summary.filled}/${summary.total} verified. Business Details is NOT verified (${businessDetailsAfterSave?.reason || businessDetailsReadback?.reason || businessDetailsOutcome?.reason || "not reached"}). Check the Business Details tab, then Retry automatic filing. The agent never edits an existing business.${saveNote} ${nothingDone}`
+    ? `Numeric fields: ${summary.filled}/${summary.total} verified. Business Details is NOT verified (${businessDetailsAfterSave?.reason || (businessDetailsOutcome && !businessDetailsOutcome.ok ? businessDetailsOutcome.reason : null) || businessDetailsReadback?.reason || businessDetailsOutcome?.reason || "not reached"}). Check the Business Details tab, then Retry automatic filing. The agent never edits an existing business.${saveNote} ${nothingDone}`
     : bankProfitEntryFailed
       ? `${bankProfitFailureSummary} (code: ${bankProfitOutcome.reason || "unknown"}). Check Other Sources > Tax Deductions > Final Tax in the FBR window, ensure your packet matches your certificates, and start a fresh run.${saveNote} ${nothingDone}`
     : wealthReviewRequired
@@ -8388,7 +8471,7 @@ async function runRealIrisAutofill(jobContext, job, mode) {
     : businessDetailsPending
       ? {
           title: "Business Details could not be verified",
-          summary: `Numeric fields verified (${summary.filled}/${summary.total}), but Business Details is not verified (${businessDetailsAfterSave?.reason || businessDetailsReadback?.reason || businessDetailsOutcome?.reason || "not reached"}).`,
+          summary: `Numeric fields verified (${summary.filled}/${summary.total}), but Business Details is not verified (${businessDetailsAfterSave?.reason || (businessDetailsOutcome && !businessDetailsOutcome.ok ? businessDetailsOutcome.reason : null) || businessDetailsReadback?.reason || businessDetailsOutcome?.reason || "not reached"}).`,
           tone: "amber",
           badge: "Verification pending",
           rows: [
@@ -8397,9 +8480,27 @@ async function runRealIrisAutofill(jobContext, job, mode) {
               packetValue: `${summary.filled}/${summary.total} verified`,
               status: "needs_review",
             },
+            // Field-level detail for every approved value that needs review,
+            // so the panel names the exact fields instead of only a count.
+            ...results
+              .filter((entry) => !isEntered(entry.status))
+              .slice(0, 12)
+              .map((entry) => ({
+                code: String(entry.irisCode || ""),
+                label: String(
+                  entry.label || entry.rowDescription || entry.irisCode || "Field",
+                ),
+                irisValue: entry.existingValue
+                  ? `PKR ${entry.existingValue}`
+                  : String(entry.status || "Skipped"),
+                packetValue: entry.plannedValue
+                  ? `PKR ${entry.plannedValue}`
+                  : undefined,
+                status: "needs_review",
+              })),
             {
               label: "Business Details tab",
-              irisValue: businessDetailsAfterSave?.reason || businessDetailsReadback?.reason || businessDetailsOutcome?.reason || "Not verified",
+              irisValue: businessDetailsAfterSave?.reason || (businessDetailsOutcome && !businessDetailsOutcome.ok ? businessDetailsOutcome.reason : null) || businessDetailsReadback?.reason || businessDetailsOutcome?.reason || "Not verified",
               status: "needs_review",
             },
           ],
@@ -11033,6 +11134,15 @@ async function processLocalJob(job) {
   let localDocuments = [];
   try {
     context = await loadLocalJobContext(job.id);
+    // H2-B — the taxpayer reference now travels in this device-authenticated
+    // context response instead of the deep-link URL. An older server may
+    // still send it in the URL (read at launch); keep that as the fallback.
+    if (
+      typeof context.accountReference === "string" &&
+      context.accountReference.trim()
+    ) {
+      launchState.accountReference = context.accountReference.trim();
+    }
     context.job = { ...(context.job || {}), id: job.id };
     if (job.payload && typeof job.payload === "object") {
       context.job = {
@@ -11487,6 +11597,80 @@ function startLocalBridgeServer() {
             JSON.stringify({
               ok: false,
               error: "Desktop launch nonce is missing or already used.",
+            }),
+          );
+          return;
+        }
+
+        // HOLD-3 / M1: the payload must echo the nonce this instance
+        // received in the deep-link, and the server must confirm it and
+        // supply the allowlists that actually govern this connect.
+        if (!launchState.nonce || nonce !== launchState.nonce) {
+          response.writeHead(403, { "Content-Type": "application/json" });
+          response.end(
+            JSON.stringify({
+              ok: false,
+              error: "Desktop launch nonce does not match the received launch.",
+            }),
+          );
+          return;
+        }
+
+        const serverAllowlists = await verifyLaunchNonceWithServer(
+          launchState.apiBaseUrl,
+          nonce,
+        );
+        if (!serverAllowlists) {
+          response.writeHead(403, { "Content-Type": "application/json" });
+          response.end(
+            JSON.stringify({
+              ok: false,
+              error:
+                "Desktop launch nonce could not be verified with the server.",
+            }),
+          );
+          return;
+        }
+
+        if (!isOriginAllowed(requestOrigin, serverAllowlists.allowedOrigins)) {
+          response.writeHead(403, { "Content-Type": "application/json" });
+          response.end(
+            JSON.stringify({
+              ok: false,
+              error: "Bridge origin is not allowed by the server.",
+            }),
+          );
+          return;
+        }
+
+        if (
+          !isBackendAllowed(
+            payload?.apiBaseUrl,
+            serverAllowlists.backendAllowlist,
+          )
+        ) {
+          response.writeHead(403, { "Content-Type": "application/json" });
+          response.end(
+            JSON.stringify({
+              ok: false,
+              error: "Desktop launch backend is not allowed by the server.",
+            }),
+          );
+          return;
+        }
+
+        const savedApiBaseUrl = loadAgentState().apiBaseUrl || "";
+        if (
+          savedApiBaseUrl &&
+          normalizeConnectServer(savedApiBaseUrl) !==
+            normalizeConnectServer(launchState.apiBaseUrl || "")
+        ) {
+          response.writeHead(403, { "Content-Type": "application/json" });
+          response.end(
+            JSON.stringify({
+              ok: false,
+              error:
+                "Desktop launch server does not match the registered server.",
             }),
           );
           return;
@@ -11985,8 +12169,8 @@ async function createLoginWindow(openFresh = false) {
     if (!windowInstance) {
       const winTitle =
         launchState.flow === "srb"
-          ? `${AGENT_NAME} — e-SRB [${AGENT_BUILD_TAG}; status-fix-v1]`
-          : `${AGENT_NAME} — IRIS [${AGENT_BUILD_TAG}]`;
+          ? `${AGENT_NAME} — e-SRB`
+          : `${AGENT_NAME} — IRIS`;
       windowInstance = new BrowserWindow({
         width: 1280,
         height: 900,
@@ -12020,8 +12204,8 @@ async function createLoginWindow(openFresh = false) {
       loginWindow = windowInstance;
       const winTitle =
         launchState.flow === "srb"
-          ? `${AGENT_NAME} — e-SRB [${AGENT_BUILD_TAG}; status-fix-v1]`
-          : `${AGENT_NAME} — IRIS [${AGENT_BUILD_TAG}]`;
+          ? `${AGENT_NAME} — e-SRB`
+          : `${AGENT_NAME} — IRIS`;
       brandWindow(windowInstance, winTitle);
       const currentUrl = windowInstance.webContents.getURL();
       const retainLivePage =

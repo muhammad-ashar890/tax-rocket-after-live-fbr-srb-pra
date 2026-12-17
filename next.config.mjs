@@ -67,8 +67,11 @@ const nextConfig = {
   // Do not advertise the framework version to scanners.
   poweredByHeader: false,
 
+  // Next15: this option moved out of experimental — the top-level
+  // serverExternalPackages replaces experimental.serverComponentsExternalPackages.
+  serverExternalPackages: ["pdfkit", "exceljs"],
+
   experimental: {
-    serverComponentsExternalPackages: ["pdfkit", "exceljs"],
     // Tax documents can be up to 10 MB; keep a small margin above the
     // application-level upload limit in app/actions/documents.ts.
     serverActions: {

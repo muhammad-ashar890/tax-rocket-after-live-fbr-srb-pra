@@ -464,7 +464,7 @@ test("the agent's completion status and the app's gate agree (no invented 'COMPL
   const statusRoute = read("app/api/local-agent/jobs/[jobId]/status/route.ts");
   const statusLib = read("lib/tax/filing-status.ts");
   const wizard = read("components/tax/filing/filing-wizard.tsx");
-  const fbrPage = read("app/tax/fbr-connect/page.tsx");
+  const wizardFbrStep = read("components/tax/filing/wizard-fbr-step.tsx");
 
   assert.ok(
     statusRoute.includes('"DRY_RUN_COMPLETED"') &&
@@ -489,11 +489,12 @@ test("the agent's completion status and the app's gate agree (no invented 'COMPL
     !wizard.includes('fbrConnectionStatus === "COMPLETED"'),
     "the wizard must not compare against the invented status again",
   );
-  // The standalone page and the wizard must show the same figures on the gate.
+  // The wizard FBR step is the only host of the gate now; it must keep
+  // passing the same figures the removed standalone page used to pass.
   for (const prop of ["taxPayable", "refundDue", "packetVersion"]) {
     assert.ok(
-      new RegExp(`${prop}=`).test(fbrPage),
-      `standalone FBR page must pass ${prop} to the final gate`,
+      new RegExp(`${prop}=`).test(wizardFbrStep),
+      `wizard FBR step must pass ${prop} to the final gate`,
     );
   }
 });

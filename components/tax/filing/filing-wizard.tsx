@@ -9,6 +9,7 @@ import {
 import { getBankOpeningDeclaredCheckAction } from "@/app/actions/bank-opening-check";
 import { WizardBusinessActivityStep } from "@/components/tax/filing/wizard-business-activity-step";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { JSX } from "react";
 
 import {
   confirmFilingForPacketAction,

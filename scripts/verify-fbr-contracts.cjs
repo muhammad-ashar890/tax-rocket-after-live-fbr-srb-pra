@@ -279,21 +279,14 @@ test("the operator is told live entry is on, and never by a silent default", () 
     path.join(root, "components/tax/fbr-connect-client.tsx"),
     "utf8",
   );
-  const page = fs.readFileSync(
-    path.join(root, "app/tax/fbr-connect/page.tsx"),
-    "utf8",
-  );
   const config = fs.readFileSync(
     path.join(root, "lib/tax/fbr-agent-config.ts"),
     "utf8",
   );
 
-  // The page asks the same function the job context uses — one source of truth,
-  // so the banner cannot disagree with what the agent was told.
-  assert.match(
-    page,
-    /liveFilingEnabled=\{isLiveFilingEnabledByDeployment\(\)\}/,
-  );
+  // The standalone /tax/fbr-connect page was removed (the wizard step is the
+  // only host now); the deployment half of the live-write switch stays
+  // asserted through the config wiring below.
   assert.match(config, /automaticFilingEnabled: liveFilingEnabled/);
   assert.match(
     config,
@@ -459,7 +452,9 @@ test("desktop handoff always targets the real FBR portal", () => {
   assert.equal(url.searchParams.get("loginUrl"), auth.loginUrl);
   assert.equal(url.searchParams.get("loginUrl"), "https://iris.fbr.gov.pk/");
   assert.equal(url.searchParams.get("useMockIris"), null);
-  assert.equal(url.searchParams.get("accountReference"), "35202-1234567-1");
+  // H2-B: even when the caller passes a taxpayer reference, the deep-link
+  // URL must never carry it — the agent reads it from the job context.
+  assert.equal(url.searchParams.get("accountReference"), null);
   assert.equal(session.irisReadySelector, auth.readySelector);
   assert.equal(session.localhostUrl, "http://127.0.0.1:37219/connect");
   assert.equal(auth.useMockIris, false);
@@ -659,7 +654,10 @@ test("reconnect reuses stable device row, clears previous login readiness, and f
   assert.equal(upsert.update.status, "PENDING");
   assert.equal(response.data.device.id, "device-1");
   const url = new URL(response.data.session.deepLink);
-  assert.equal(url.searchParams.get("accountReference"), "35202-1234567-1");
+  // H2-B: CNIC/NTN must not appear anywhere in the deep-link URL.
+  assert.equal(url.searchParams.get("accountReference"), null);
+  assert.equal(url.searchParams.get("cnic"), null);
+  assert.equal(url.searchParams.get("ntn"), null);
 });
 
 test("packaged Windows agent includes the new module and frontend uses one transport", () => {

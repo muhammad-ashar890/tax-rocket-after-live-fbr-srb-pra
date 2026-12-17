@@ -7,7 +7,11 @@ import { decryptSrbEvidence, getSrbEvidenceKey } from "@/lib/sales-tax/srb/evide
 import { sanitizeDownloadFileName } from "@/lib/safe-file-types";
 
 /** Always download as opaque bytes; never render user-supplied evidence inline. */
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
+export async function GET(
+  _request: Request,
+  { params: paramsPromise }: { params: Promise<{ id: string }> },
+) {
+  const params = await paramsPromise;
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.email) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "private, no-store" } });

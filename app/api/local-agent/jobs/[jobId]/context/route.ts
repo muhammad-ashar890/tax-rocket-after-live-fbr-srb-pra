@@ -11,6 +11,7 @@ import {
   sameSrbDueDateProfile,
 } from "@/lib/sales-tax/rules/srb-services";
 import {
+  chooseDesktopAccountReference,
   hashToken,
   isAnySalesTaxJobType,
   isSalesTaxJobType,
@@ -118,6 +119,11 @@ export async function GET(
       payload = JSON.parse(job.payloadJson || "{}");
     } catch {}
 
+    // H2-B — taxpayer reference captured per flow; the deep link no longer
+    // carries it (it used to sit in the URL), so the agent reads it from
+    // this device-authenticated context response instead.
+    let contextRegistrationNo = "";
+
     if (isSrbJobType(job.jobType)) {
       if (!job.salesTaxFilingId) {
         return NextResponse.json(
@@ -135,6 +141,7 @@ export async function GET(
           { status: 404 },
         );
       }
+      contextRegistrationNo = srbCtx.business?.registrationNo || "";
       if (!srbCtx.readiness.ready) {
         return NextResponse.json(
           {
@@ -256,6 +263,7 @@ export async function GET(
           { status: 404 },
         );
       }
+      contextRegistrationNo = stCtx.business?.registrationNo || "";
       if (!stCtx.readiness.ready) {
         return NextResponse.json(
           {
@@ -442,9 +450,32 @@ export async function GET(
       portalFieldMapDetailed: portalMapDetailed,
     };
 
+    // H2-B — the deep link no longer carries the taxpayer reference (it
+    // used to sit in the URL). The agent reads it from this
+    // device-authenticated context response instead: right flow, right
+    // user, never in a URL.
+    const accountReferenceUser = await prisma.user.findUnique({
+      where: { id: device.userId },
+      select: { cnic: true, ntn: true },
+    });
+    const isContextSalesTaxFlow =
+      isSrbJobType(job.jobType) ||
+      isSalesTaxJobType(job.jobType) ||
+      job.jobScope === JOB_SCOPES.SALES_TAX;
+    const accountReference =
+      contextRegistrationNo ||
+      (isContextSalesTaxFlow
+        ? accountReferenceUser?.ntn || accountReferenceUser?.cnic || ""
+        : chooseDesktopAccountReference({
+            filerType: job.filingDraft?.filerType ?? null,
+            cnic: accountReferenceUser?.cnic ?? null,
+            ntn: accountReferenceUser?.ntn ?? null,
+          }));
+
     return NextResponse.json({
       success: true,
       ok: true,
+      accountReference,
       // Electron reads job.payload.livePilotState to decide the next
       // assisted-filing pause. Without this, every Resume restarts at
       // password_reset.

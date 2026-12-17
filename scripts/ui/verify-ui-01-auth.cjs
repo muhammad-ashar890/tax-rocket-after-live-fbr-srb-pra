@@ -13,7 +13,6 @@ const PROTECTED = [
   "/tax/history",
   "/tax/profile",
   "/tax/settings",
-  "/tax/fbr-connect",
 ];
 
 (async () => {

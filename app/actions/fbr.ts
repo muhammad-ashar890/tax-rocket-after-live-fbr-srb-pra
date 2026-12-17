@@ -212,7 +212,7 @@ export async function startFbrConnectionAction(draftId: string) {
       type: "FBR_STATUS",
       title: "FBR connection started",
       message: `Waiting for the local Trusted Desktop Agent for packet v${latestPacket.version}.`,
-      link: `/tax/fbr-connect?draftId=${draft.id}`,
+      link: `/tax/new?draftId=${draft.id}`,
     });
 
     return { success: true, connection: serializeConnection(connection) };

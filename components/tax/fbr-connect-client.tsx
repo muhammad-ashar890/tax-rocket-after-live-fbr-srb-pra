@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ConnectConfirmDialog } from "@/components/tax/connect-confirm-dialog";
 import { completedEntryReview } from "@/lib/tax/fbr-review-message";
 import {
   ExternalLink,
@@ -74,7 +75,7 @@ type JobView = {
   completedAt: string | Date | null;
   handoffScope?: {
     route?: { id: string; label: string; incomeSources: string[] };
-    businessDetails?: { required: boolean; verified: boolean; readback?: { reason?: string } | null; afterSaveVerification?: { reason?: string } | null };
+    businessDetails?: { required: boolean; verified: boolean; readback?: { reason?: string } | null; afterSaveVerification?: { reason?: string } | null; outcome?: { ok?: boolean; reason?: string } | null };
     business?: {
       preparedFields: number;
       filledFields: number;
@@ -279,6 +280,8 @@ export default function FbrConnectClient({
   const [jobs, setJobs] = useState<JobView[]>([]);
   const [devices, setDevices] = useState<DeviceView[]>([]);
   const [fbrWindowOpen, setFbrWindowOpen] = useState(false);
+  const [connectConfirmOpen, setConnectConfirmOpen] = useState(false);
+  const [pendingDeepLink, setPendingDeepLink] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [startOver, setStartOver] = useState(false);
@@ -372,7 +375,9 @@ export default function FbrConnectClient({
         // Use ONE transport. The old POST did not meet the bridge's nonce/
         // allowlist contract and also triggered the protocol unconditionally.
         // The installed/dev agent registers this Windows protocol on startup.
-        window.location.href = data.session.deepLink;
+        // H2-C: confirm in-app before the protocol hand-off.
+        setPendingDeepLink(data.session.deepLink);
+        setConnectConfirmOpen(true);
       }
     } catch {
       setError("Could not open the FBR connection app");
@@ -570,6 +575,17 @@ export default function FbrConnectClient({
 
   return (
     <div className="space-y-5">
+      <ConnectConfirmDialog
+        open={connectConfirmOpen}
+        portalLabel="FBR"
+        onCancel={() => setConnectConfirmOpen(false)}
+        onConfirm={() => {
+          if (pendingDeepLink) {
+            window.location.href = pendingDeepLink;
+          }
+          setConnectConfirmOpen(false);
+        }}
+      />
       <ol className="grid gap-2 text-xs sm:grid-cols-3">
         {FLOW_STEPS.map((step) => {
           const stepIndex = FLOW_ORDER.indexOf(step.id);
@@ -1400,7 +1416,7 @@ function HandoffCompleteCard({
         title: "Business identity and principal activity",
         detail: scope.businessDetails.verified
           ? "Business name, principal activity, brands and dates match the saved Business Details row."
-          : `Business Details is not verified (${scope.businessDetails.afterSaveVerification?.reason || scope.businessDetails.readback?.reason || "not reached"}). Numeric-field completion does not complete this entry.`,
+          : `Business Details is not verified (${scope.businessDetails.afterSaveVerification?.reason || (scope.businessDetails.outcome && !scope.businessDetails.outcome.ok ? scope.businessDetails.outcome.reason : null) || scope.businessDetails.readback?.reason || scope.businessDetails.outcome?.reason || "not reached"}). Numeric-field completion does not complete this entry.`,
         state: scope.businessDetails.verified ? "done" : "attention",
       });
     }

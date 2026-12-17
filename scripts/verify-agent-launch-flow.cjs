@@ -13,7 +13,10 @@ const slice = main.slice(main.indexOf('function applyLaunchUrl('), main.indexOf(
 assert.ok(slice.includes('function applyLaunchPayload'));
 let launches = 0, duplicateChecks = 0, statuses = [];
 const context = { URL, resolveLaunchFlow, sameLaunchAlreadyOpening: () => { duplicateChecks++; return true; },
-  focusPortalWindow: () => { launches++; }, pushStatus: (...v) => statuses.push(v) };
+  focusPortalWindow: () => { launches++; }, pushStatus: (...v) => statuses.push(v),
+  // H2-A allowlist is covered by verify-h2-apiurl-allowlist.cjs; this test
+  // exercises the flow/duplicate guards, so the guard always passes here.
+  isApiBaseUrlAllowed: () => true };
 vm.createContext(context); vm.runInContext(slice, context);
 // Reject before duplicate-launch handling as well as before changing state or opening any portal.
 for (const flow of ['pra', 'unknown']) {

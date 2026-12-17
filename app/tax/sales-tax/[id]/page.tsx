@@ -17,10 +17,11 @@ import { authOptions } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 
 export default async function SalesTaxMonthPage({
-  params,
+  params: paramsPromise,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const params = await paramsPromise;
   const session = await getServerSession(authOptions);
   if (!session?.user?.email) redirect("/login");
 

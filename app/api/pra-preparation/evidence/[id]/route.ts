@@ -17,8 +17,9 @@ const privateHeaders = { "Cache-Control": "private, no-store" };
 
 export async function GET(
   _request: Request,
-  { params }: { params: { id: string } },
+  { params: paramsPromise }: { params: Promise<{ id: string }> },
 ) {
+  const params = await paramsPromise;
   try {
     if (!PRA_PREPARATION_WORKSPACE_ENABLED || !SALES_TAX_ENABLED) {
       return NextResponse.json({ error: "Not found" }, { status: 404, headers: privateHeaders });

@@ -26,6 +26,60 @@ function isBackendAllowed(apiBaseUrl, backendAllowlist = []) {
   return backendAllowlist.map(normalizeOrigin).includes(normalizedBaseUrl);
 }
 
+// H2-A — allowlist for the apiBaseUrl a taxrocket-connect:// deep link (or a
+// bridge payload) may point the agent at. The deep-link protocol can be
+// invoked by any local page, so the agent must never send nonce/device calls
+// to an origin the operator did not bless.
+// The local dev server is always allowed. When
+// TAXROCKET_AGENT_ALLOWED_API_ORIGINS is set (comma-separated origins) the
+// list becomes strict — only those origins pass. When it is unset the legacy
+// open behaviour is kept so no existing deployment breaks, with a one-time
+// warning telling the operator to configure it.
+const DEV_API_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"];
+let warnedOpenApiAllowlist = false;
+
+function toApiOrigin(value) {
+  try {
+    return new URL(sanitizeBaseUrl(value)).origin.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function isApiBaseUrlAllowed(apiBaseUrl) {
+  const value = sanitizeBaseUrl(apiBaseUrl);
+  if (!value) {
+    // Empty = the agent falls back to its persisted state (written by an
+    // earlier trusted launch) — there is no attacker-controlled destination.
+    return true;
+  }
+  const requested = toApiOrigin(value);
+  if (!requested) {
+    // Unparseable = never contact it.
+    return false;
+  }
+  const configured = String(
+    process.env.TAXROCKET_AGENT_ALLOWED_API_ORIGINS || "",
+  )
+    .split(",")
+    .map((entry) => toApiOrigin(entry))
+    .filter(Boolean);
+  if (!configured.length) {
+    if (!warnedOpenApiAllowlist) {
+      warnedOpenApiAllowlist = true;
+      console.warn(
+        "[agent] TAXROCKET_AGENT_ALLOWED_API_ORIGINS is not set — the apiBaseUrl allowlist is open (legacy mode). Set it to a comma-separated list of origins to block untrusted connection requests.",
+      );
+    }
+    return true;
+  }
+  const allowed = new Set([
+    ...DEV_API_ORIGINS.map((entry) => toApiOrigin(entry)),
+    ...configured,
+  ]);
+  return allowed.has(requested);
+}
+
 function createStateStore({ app, fs, path, safeStorage }) {
   function getAgentStatePath() {
     return path.join(app.getPath("userData"), "agent-state.json");
@@ -106,6 +160,7 @@ function createStateStore({ app, fs, path, safeStorage }) {
 
 module.exports = {
   createStateStore,
+  isApiBaseUrlAllowed,
   isBackendAllowed,
   isOriginAllowed,
   sanitizeBaseUrl,

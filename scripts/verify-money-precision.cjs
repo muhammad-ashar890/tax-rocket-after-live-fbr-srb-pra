@@ -769,7 +769,6 @@ const TOLERANCE_FREE_FILES = [
   "lib/tax/reconciliation-calculation.ts",
   "app/actions/ledger.ts",
   "app/actions/reconciliation.ts",
-  "app/tax/fbr-connect/page.tsx",
   "components/tax/filing/filing-wizard.tsx",
   "components/tax/filing/wizard-reconciliation-step.tsx",
   "components/tax/filing/hooks/use-filing-reconciliation.ts",

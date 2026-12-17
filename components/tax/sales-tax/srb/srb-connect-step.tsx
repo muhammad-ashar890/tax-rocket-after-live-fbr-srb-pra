@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ConnectConfirmDialog } from "@/components/tax/connect-confirm-dialog";
 import {
   AlertTriangle,
   Check,
@@ -243,6 +244,8 @@ export function SrbConnectStep({
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [session, setSession] = useState<DesktopSession | null>(null);
+  const [connectConfirmOpen, setConnectConfirmOpen] = useState(false);
+  const [pendingDeepLink, setPendingDeepLink] = useState("");
   const [installedAck, setInstalledAck] = useState(false);
   const [profileFrequency, setProfileFrequency] = useState<SrbDueDateProfile["returnFrequency"]>("unknown");
   const [registeredCpcInput, setRegisteredCpcInput] = useState("");
@@ -346,7 +349,9 @@ export function SrbConnectStep({
         return;
       }
       setSession(json.session as DesktopSession);
-      window.location.href = (json.session as DesktopSession).deepLink;
+      // H2-C: confirm in-app before the protocol hand-off.
+      setPendingDeepLink((json.session as DesktopSession).deepLink);
+      setConnectConfirmOpen(true);
       await loadState();
     } catch {
       onError("Could not connect to TR Filing Agent. Please try again.");
@@ -589,6 +594,17 @@ export function SrbConnectStep({
 
   return (
     <div className="space-y-6">
+      <ConnectConfirmDialog
+        open={connectConfirmOpen}
+        portalLabel="e-SRB"
+        onCancel={() => setConnectConfirmOpen(false)}
+        onConfirm={() => {
+          if (pendingDeepLink) {
+            window.location.href = pendingDeepLink;
+          }
+          setConnectConfirmOpen(false);
+        }}
+      />
       {!state.statusEvidenceMutationsEnabled && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">SRB status and evidence updates are temporarily paused. Existing submission records and attached files remain available for review.</p>}
       <div className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-wider text-amanah">

@@ -1,7 +1,0 @@
-# FBR sales-tax authority isolation — targeted guard
-
-FBR's sales-tax context loader now queries by both owner and `authority: "FBR"` and rejects a returned non-FBR record. The desktop-session route separately rejects non-FBR/non-SRB sales-tax filings before it chooses the FBR loader. The existing explicit SRB branch and income-tax branch remain separate. This addresses these two entry points; it is not a complete audit or proof of isolation for every agent endpoint, database transaction, race, or mixed-version deployment. The PRA manual-observation experiment is still separate, and there is no PRA product connector or real authenticated PRA test.
-
-Local checks: the new mocked tests exercise the actual loader and session route for PRA, SRB, FBR, other authorities, wrong owner and unauthenticated requests. FBR/SRB sales-tax connect contract checks (24/38), TypeScript, and FBR/SRB rules/return checks passed. These checks do not replace real browser, PostgreSQL, installed agent and live portal tests.
-
-`verify-fbr-contracts.cjs` was also run: 19/30 passed, 11 failed. The exact same 11 named failures occurred when the two modified files were temporarily restored to their baseline. Some failures report the test loader's `templateVersion` undefined and one expects text absent in the baseline desktop agent; not a newly passing suite, and not evidence that production FBR is healthy. Investigate separately; do not suppress or misreport them.

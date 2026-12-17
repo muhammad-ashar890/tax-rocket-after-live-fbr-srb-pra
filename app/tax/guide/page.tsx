@@ -74,8 +74,8 @@ const STEPS: {
     icon: Link2,
     title: "Connect & file with FBR",
     text: "The desktop agent submits under your supervision. OTP, CAPTCHA and PIN stay in your hands.",
-    href: "/tax/fbr-connect",
-    linkLabel: "Open FBR Connect",
+    href: "/tax/new",
+    linkLabel: "Open Filing Wizard",
   },
   {
     icon: History,

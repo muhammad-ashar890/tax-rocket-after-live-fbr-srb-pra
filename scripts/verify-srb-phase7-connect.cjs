@@ -107,12 +107,15 @@ async function main() {
     accountReference: "4123456-7",
   });
   const deepParsed = new URL(srbSess.deepLink);
-  check("buildSrbDesktopSessionConfig emits flow=srb & e.srb.gos.pk", [
+  // H2-B: the parameter is still accepted for call-site compatibility, but
+  // the taxpayer reference must never ride in the deep-link URL — the agent
+  // reads it from the job context response instead.
+  check("buildSrbDesktopSessionConfig emits flow=srb & e.srb.gos.pk (no CNIC in URL)", [
     deepParsed.searchParams.get("flow"),
     deepParsed.searchParams.get("loginUrl"),
     deepParsed.searchParams.get("partition"),
     deepParsed.searchParams.get("accountReference"),
-  ], ["srb", "https://e.srb.gos.pk/", srbPart, "4123456-7"]);
+  ], ["srb", "https://e.srb.gos.pk/", srbPart, null]);
 
   check("SRB job helpers stay isolated from FBR job helpers", [
     desktopLib.isSrbJobType(desktopLib.JOB_TYPES.SRB_DRY_RUN),

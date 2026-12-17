@@ -8,12 +8,16 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 type RouteContext = Readonly<{
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }>;
 
-export async function GET(_request: Request, { params }: RouteContext) {
+export async function GET(
+  _request: Request,
+  { params: paramsPromise }: RouteContext,
+) {
+  const params = await paramsPromise;
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
 

@@ -128,7 +128,7 @@ Age is assessed from the taxpayer profile date of birth under the first-day-of-t
 
 ## Technology
 
-- **Web:** Next.js 14.2, React 18, TypeScript 5, Tailwind CSS 3
+- **Web:** Next.js 15.5, React 19, TypeScript 5, Tailwind CSS 3
 - **Data:** Prisma 5 with PostgreSQL (25 models, checked-in migrations)
 - **Auth:** NextAuth (Google OAuth)
 - **AI extraction:** Google Gemini (`@google/generative-ai`) for document/bank-data extraction and classification assistance — always behind human review
@@ -313,7 +313,9 @@ Synthetic documents in `test-data/` are clearly labelled test data. They may ver
 - The agent runs locally and reaches the web app through a session the taxpayer opens from the web app on a trusted device; the agent only ever loads the official IRIS site.
 - Only the **approved, versioned packet** can be typed. Approval is invalidated when underlying data changes (e.g. employer names on a mapped salary certificate, pension statement/profile changes), forcing re-approval.
 - Every taxpayer confirmation at a pause is stored verbatim with its timestamp (`livePilotState.confirmations`, `JOB_RESUMED_BY_USER` audit event); the server refuses a resume without the ticked confirmation.
-- Diagnostic logs are designed to avoid raw identifiers (no file names, references or bank IDs in raw form), and census/inspection files stay on the user's own PC.
+- The desktop connection is hardened end to end: one-time signed nonces with server-side origin and backend allowlists protect the local bridge, the agent only contacts server addresses on its allowlist (`TAXROCKET_AGENT_ALLOWED_API_ORIGINS`), the taxpayer reference (CNIC/NTN) never appears in launch URLs, and an in-app confirmation asks before the desktop agent opens (FBR, Sales Tax and SRB).
+- Production dependencies audit with zero known vulnerabilities.
+- Diagnostic logging is development-only, avoids raw identifiers (no file names, references or bank IDs in raw form), and its control bar is hidden by default (`NEXT_PUBLIC_TAXROCKET_DIAG_LOG_UI=1` re-enables it); census/inspection files stay on the user's own PC.
 - `.env`, credentials, real taxpayer documents and real FBR screenshots are excluded by `.gitignore` — never commit them.
 
 Environment notes: `NEXTAUTH_URL` must be the actual URL (not a Markdown link); `NEXTAUTH_SECRET` must be strong outside local development; Google OAuth callback URLs must match the environment URL in Google Cloud.
@@ -345,7 +347,7 @@ Environment notes: `NEXTAUTH_URL` must be the actual URL (not a Markdown link); 
 
 ```text
 app/                          Next.js routes and server actions
-  tax/                        Dashboard, filing wizard entry, FBR Connect, sales tax, history, profile
+  tax/                        Dashboard, filing wizard (incl. FBR Connect step), sales tax, history, profile
 components/tax/               Filing wizard, FBR Connect client, review/approval UI, sales-tax UI
 lib/tax/                      Tax engine: rules, portal field map, packet, ledgers support
   tax-calculation.ts          Route calculators (salary, business, services, pension, rent)

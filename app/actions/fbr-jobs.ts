@@ -134,7 +134,7 @@ export async function queueDryRunJobAction(draftId: string) {
       type: "FBR_STATUS",
       title: "Dry run queued",
       message: `Dry run for TY${draft.taxYear} packet v${latestPacket.version} is queued. Open Desktop Agent to run it.`,
-      link: `/tax/fbr-connect?draftId=${draft.id}`,
+      link: `/tax/new?draftId=${draft.id}`,
     });
 
     return {
@@ -262,7 +262,7 @@ export async function queueAssistedFilingJobAction(draftId: string) {
       type: "FBR_STATUS",
       title: "Assisted filing queued",
       message: `Assisted filing for TY${draft.taxYear} is queued. Agent will pause for OTP/PIN/Final Review.`,
-      link: `/tax/fbr-connect?draftId=${draft.id}`,
+      link: `/tax/new?draftId=${draft.id}`,
     });
 
     return {
@@ -489,7 +489,7 @@ export async function getLocalAgentJobsAction(draftId: string) {
       const autofillResult = parsedResult?.autofill || {};
       let handoffScope: {
         route?: { id: string; label: string; incomeSources: string[] };
-        businessDetails?: { required: boolean; verified: boolean; readback: { reason: string } | null; afterSaveVerification: { reason: string } | null };
+        businessDetails?: { required: boolean; verified: boolean; readback: { reason: string } | null; afterSaveVerification: { reason: string } | null; outcome?: { ok: boolean; reason: string } | null };
         business?: { preparedFields: number; filledFields: number; route: string; status: string; pendingItems: string[] };
         services?: { preparedFields: number; filledFields: number; skippedFields: number };
         salary: string | null;
@@ -587,6 +587,9 @@ export async function getLocalAgentJobsAction(draftId: string) {
                 verified: scope.businessDetails.verified === true,
                 readback: scope.businessDetails.readback && typeof scope.businessDetails.readback === "object" ? { reason: String(scope.businessDetails.readback.reason || "").slice(0, 200) } : null,
                 afterSaveVerification: scope.businessDetails.afterSaveVerification && typeof scope.businessDetails.afterSaveVerification === "object" ? { reason: String(scope.businessDetails.afterSaveVerification.reason || "").slice(0, 200) } : null,
+                outcome: scope.businessDetails.outcome && typeof scope.businessDetails.outcome === "object"
+                  ? { ok: scope.businessDetails.outcome.ok === true, reason: String(scope.businessDetails.outcome.reason || "").slice(0, 200) }
+                  : null,
               },
             } : {}),
             ...(scope.business && typeof scope.business === "object" ? {

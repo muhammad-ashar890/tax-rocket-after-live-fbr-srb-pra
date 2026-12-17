@@ -78,7 +78,11 @@ export async function POST(req: NextRequest) {
         deviceName: deviceName || device.deviceName,
         ...(device.status === "PENDING" ? { localFbrConnectedAt: null } : {}),
         lastSeenAt: new Date(),
-        ipAddress: ipAddress || req.ip || null,
+        ipAddress:
+          ipAddress ||
+          req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+          req.headers.get("x-real-ip") ||
+          null,
         userAgent: req.headers.get("user-agent") || null,
       },
     });

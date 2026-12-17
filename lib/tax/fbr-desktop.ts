@@ -36,6 +36,7 @@ export type DesktopSessionConfig = {
   partitionKey: string;
   deviceTokenHash: string;
   deepLink: string;
+  nonce: string;
   localhostUrl: string;
   expiresAt: string;
   irisLoginUrl: string;
@@ -61,6 +62,7 @@ export function buildDesktopSessionConfig(params: {
   launchToken: string;
   partitionKey: string;
   deviceTokenHash: string;
+  nonce: string;
   accountReference?: string | null;
 }): DesktopSessionConfig {
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString(); // 10 min
@@ -75,11 +77,11 @@ export function buildDesktopSessionConfig(params: {
     apiBaseUrl: baseUrl,
     baseUrl,
     flow: "fbr",
+    nonce: params.nonce,
     loginUrl: irisLoginUrl,
     readySelector: irisReadySelector,
     readyUrlPattern,
     rejectSelector: auth.readyRejectSelector || "",
-    accountReference: normalizeAccountReference(params.accountReference),
   });
 
   return {
@@ -93,6 +95,7 @@ export function buildDesktopSessionConfig(params: {
     expiresAt,
     irisLoginUrl,
     irisReadySelector,
+    nonce: params.nonce,
     readyUrlPattern,
   };
 }
@@ -101,6 +104,7 @@ export function buildSrbDesktopSessionConfig(params: {
   launchToken: string;
   partitionKey: string;
   deviceTokenHash: string;
+  nonce: string;
   accountReference?: string | null;
 }): DesktopSessionConfig {
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
@@ -112,11 +116,11 @@ export function buildSrbDesktopSessionConfig(params: {
     apiBaseUrl: baseUrl,
     baseUrl,
     flow: "srb",
+    nonce: params.nonce,
     loginUrl: auth.loginUrl,
     readySelector: auth.readySelector,
     readyUrlPattern: auth.readyUrlPattern || "",
     rejectSelector: auth.readyRejectSelector || "",
-    accountReference: normalizeAccountReference(params.accountReference),
   });
 
   return {
@@ -128,6 +132,7 @@ export function buildSrbDesktopSessionConfig(params: {
     expiresAt,
     irisLoginUrl: auth.loginUrl,
     irisReadySelector: auth.readySelector,
+    nonce: params.nonce,
     readyUrlPattern: auth.readyUrlPattern || "e.srb.gos.pk",
   };
 }

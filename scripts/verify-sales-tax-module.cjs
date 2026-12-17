@@ -360,7 +360,6 @@ function runSourceChecks() {
       "/tax/dashboard",
       "/tax/new",
       "/tax/history",
-      "/tax/fbr-connect",
       "/tax/profile",
       "/tax/settings",
     ].every((href) => sidebar.includes(`href: "${href}"`)),

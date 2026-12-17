@@ -70,11 +70,6 @@ const MARKERS = [
     "the deployment half of the live-write switch",
   ],
   [
-    "app/tax/fbr-connect/page.tsx",
-    ["liveFilingEnabled={isLiveFilingEnabledByDeployment()}"],
-    "the read-only default comes from the server, not the browser",
-  ],
-  [
     "components/tax/fbr-connect-client.tsx",
     [
       "Start filing",

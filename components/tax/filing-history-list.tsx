@@ -153,14 +153,6 @@ export function FilingHistoryList({
                         Open Filing
                       </Link>
                     </Button>
-                    {isCurrentApproval && (
-                      <Button asChild size="sm" className="gap-1.5">
-                        <Link href={`/tax/fbr-connect?draftId=${filing.id}`}>
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          FBR Connect
-                        </Link>
-                      </Button>
-                    )}
                     {!isCurrentApproval && filing.status !== "FILED" && (
                       <DeleteDraftButton draftId={filing.id} compact />
                     )}

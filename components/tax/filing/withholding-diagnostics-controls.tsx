@@ -36,6 +36,9 @@ export function WithholdingDiagnosticsControls() {
   }, []);
 
   if (process.env.NODE_ENV !== "development") return null;
+  // Team-only dev tool: hidden by default even in development. Set
+  // NEXT_PUBLIC_TAXROCKET_DIAG_LOG_UI=1 in .env to bring the bar back.
+  if (process.env.NEXT_PUBLIC_TAXROCKET_DIAG_LOG_UI !== "1") return null;
 
   function handleClear() {
     if (

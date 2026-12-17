@@ -15,6 +15,7 @@ import {
   buildSrbDesktopSessionConfig,
   chooseDesktopAccountReference,
 } from "@/lib/tax/fbr-desktop";
+import { issueConnectNonce } from "@/lib/tax/connect-nonce";
 
 /**
  * POST /api/fbr-connect/desktop/session
@@ -102,11 +103,13 @@ export async function POST(req: NextRequest) {
         const srbPartitionKey = generateSrbPartitionKey(user.id);
         const srbAccountRef =
           srbCtx.business.registrationNo || user.ntn || user.cnic || "";
+        const { nonce: srbNonce } = issueConnectNonce("srb");
         const srbConfig = buildSrbDesktopSessionConfig({
           launchToken,
           partitionKey: srbPartitionKey,
           deviceTokenHash,
           accountReference: srbAccountRef,
+          nonce: srbNonce,
         });
         const existingSrbDev = await prisma.trustedDevice.findUnique({
           where: { partitionKey: srbPartitionKey },
@@ -200,11 +203,13 @@ export async function POST(req: NextRequest) {
 
       const accountReference =
         stCtx.business.registrationNo || user.ntn || user.cnic || "";
+      const { nonce } = issueConnectNonce("fbr");
       const config = buildDesktopSessionConfig({
         launchToken,
         partitionKey,
         deviceTokenHash,
         accountReference,
+        nonce,
       });
 
       const existingDevice = await prisma.trustedDevice.findUnique({
@@ -305,11 +310,13 @@ export async function POST(req: NextRequest) {
       ntn: user.ntn,
     });
 
+    const { nonce } = issueConnectNonce("fbr");
     const config = buildDesktopSessionConfig({
       launchToken,
       partitionKey,
       deviceTokenHash,
       accountReference,
+      nonce,
     });
 
     // The partition key is STABLE per user (the Electron profile holds the

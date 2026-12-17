@@ -6,7 +6,6 @@ import {
   FileText,
   FolderOpen,
   Home,
-  Link2,
   Receipt,
   Settings,
   User,
@@ -25,7 +24,6 @@ const primaryLinks = [
   { href: "/tax/dashboard", label: "Home", icon: Home },
   { href: "/tax/new", label: "New Filing", icon: FileText },
   { href: "/tax/history", label: "History", icon: FolderOpen },
-  { href: "/tax/fbr-connect", label: "FBR Connect", icon: Link2 },
   // Sales Tax stays in the tree but only appears while the module is live
   // (see lib/feature-flags.ts). The route itself is gated by
   // app/tax/sales-tax/layout.tsx as well.

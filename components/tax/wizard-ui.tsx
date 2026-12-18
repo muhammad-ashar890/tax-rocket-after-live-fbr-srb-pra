@@ -24,25 +24,31 @@ export function BigChoiceCard({
   description,
   selected,
   onClick,
+  disabled = false,
 }: {
   icon: LucideIcon;
   title: string;
   description: string;
   selected: boolean;
   onClick: () => void;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={disabled ? undefined : onClick}
+      disabled={disabled}
+      aria-label={disabled ? `${title} — coming soon` : title}
       className={cn(
         "group relative flex flex-col items-center gap-4 rounded-2xl border-2 p-6 text-center transition-all duration-200 sm:p-8",
-        selected
-          ? "border-amanah bg-amanah/5 shadow-md shadow-amanah/10"
-          : "border-border bg-card hover:-translate-y-0.5 hover:border-amanah/40 hover:shadow-md",
+        disabled
+          ? "cursor-not-allowed border-border bg-card opacity-50"
+          : selected
+            ? "border-amanah bg-amanah/5 shadow-md shadow-amanah/10"
+            : "border-border bg-card hover:-translate-y-0.5 hover:border-amanah/40 hover:shadow-md",
       )}
     >
-      {selected && (
+      {selected && !disabled && (
         <span className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full bg-amanah text-white shadow-sm">
           <Check className="h-3.5 w-3.5" />
         </span>
@@ -52,7 +58,8 @@ export function BigChoiceCard({
           "inline-flex h-16 w-16 items-center justify-center rounded-2xl border transition-colors",
           selected
             ? "border-amanah/25 bg-amanah/10 text-amanah"
-            : "border-border bg-muted/40 text-muted-foreground group-hover:text-amanah",
+            : "border-border bg-muted/40 text-muted-foreground",
+          !disabled && !selected && "group-hover:text-amanah",
         )}
       >
         <Icon className="h-8 w-8" />
@@ -62,6 +69,7 @@ export function BigChoiceCard({
         {description && (
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         )}
+        {disabled && <p className="mt-2 text-xs font-medium text-muted-foreground">Coming soon</p>}
       </div>
     </button>
   );
@@ -78,18 +86,23 @@ export function CompactSelectableCard({
   label,
   selected,
   onClick,
+  disabled = false,
 }: {
   icon: LucideIcon;
   label: string;
   selected: boolean;
   onClick: () => void;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={disabled ? undefined : onClick}
+      disabled={disabled}
+      aria-label={disabled ? `${label} — coming soon` : label}
       className={cn(
         "relative flex flex-col items-center gap-2 rounded-xl border-2 p-3.5 text-center transition-all duration-150",
+        disabled && "cursor-not-allowed opacity-50",
         selected
           ? "border-amanah bg-amanah/5 shadow-sm"
           : "border-border bg-card hover:border-amanah/35 hover:shadow-sm",
@@ -118,6 +131,7 @@ export function CompactSelectableCard({
       >
         {label}
       </span>
+      {disabled && <span className="text-[10px] font-medium text-muted-foreground">Coming soon</span>}
     </button>
   );
 }

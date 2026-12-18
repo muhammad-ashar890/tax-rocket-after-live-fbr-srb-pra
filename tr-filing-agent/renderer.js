@@ -147,12 +147,40 @@ function presentStatus(rawMessage) {
   return { headline: message, detail: rawDetail };
 }
 
+// Hide known internal FBR progress events without suppressing user actions or errors.
+// Do not infer filing success from these navigation events.
+function fbrProgressMessage(kind, message) {
+  if (!isFbrFlow()) return message;
+  // Do not retain the internal build string under technical details either.
+  if (/^Agent started — main .* Both versions must match\.$/.test(message))
+    return "Agent started.";
+  if (kind !== "progress") return message;
+  if (/^(Job claimed:|Running local desktop automation for job )/i.test(message))
+    return "Preparing your filing...";
+  if (/^Real FBR mode active for this filing\.?$/i.test(message))
+    return "Connected to FBR for this filing.";
+  if (/^(Original 114\(1\)|Route=|Main .*navigator |Navigation checkpoint:|No blocking dialog detected|Agent window opened \(partition:|Job log saved to:|Read-only portal structure saved to:|Pause evidence saved:)/i.test(message))
+    return null;
+  if (/^draft-tab:\s*already_active/i.test(message)) return null;
+  if (/^economic-transactions-start:.*(?:outside_visible_area|no click dispatched)/i.test(message))
+    return "Checking your return...";
+  if (/^Start Return Filing:\s*not_interactable/i.test(message)) return null;
+  // Raw JSON diagnostics are not actionable progress. Keep errors untouched.
+  if (/^\s*(?:\[\s*\{|\{\s*")/.test(message)) return null;
+  return message;
+}
+
 function setStatus(kind, message) {
   // Announced sign-in windows count as an open portal for Support tools.
-  if (/Opening (FBR|e-SRB|portal) sign-in now|login opened/i.test(message)) {
+  if (
+    /Opening (FBR|e-SRB|portal) sign-in now|login opened/i.test(message) ||
+    (isFbrFlow() && /FBR sign-in (?:screen detected|detected|complete)/i.test(message))
+  ) {
     markPortalOpened();
   }
-  const view = presentStatus(message);
+  const userMessage = fbrProgressMessage(kind, message);
+  if (userMessage === null) return;
+  const view = presentStatus(userMessage);
   statusCard.className = `status status-${kind}`;
   statusCard.textContent = view.headline;
   if (view.next) {

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import {
   BadgeDollarSign,
@@ -27,7 +28,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import { BUSINESS_FILING_ENABLED, SALES_TAX_ENABLED } from "@/lib/feature-flags";
+import { SALES_TAX_ENABLED } from "@/lib/feature-flags";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,7 +42,7 @@ import type {
 } from "@/lib/tax/filing-drafts";
 import type { DraftBankAccount } from "@/components/tax/filing/config/bank-account-types";
 import { SUPPORTED_TAX_YEARS } from "@/lib/tax/tax-year-period";
-import { isIncomeSourceOffered } from "@/lib/tax/income-source-visibility";
+import { isComingSoonIncomeSource } from "@/lib/tax/income-source-visibility";
 import type { Ty2026SubcategoryStepKey } from "@/lib/tax/rules/ty2026/subcategories";
 
 export type SetupStepKey =
@@ -91,12 +92,12 @@ const incomeSourceOptions: ReadonlyArray<{
 }> = [
   { value: "salary", label: "Salary", icon: BriefcaseBusiness },
   { value: "pension", label: "Pension", icon: HandCoins },
-  { value: "property_rent", label: "Rental Income", icon: Building2 },
   { value: "services", label: "Freelancer", icon: LaptopMinimal },
+  { value: "business", label: "Business Income", icon: BadgeDollarSign },
+  { value: "property_rent", label: "Rental Income", icon: Building2 },
   { value: "bank_profit", label: "Bank Profit", icon: Landmark },
   { value: "dividend", label: "Dividend", icon: Banknote },
   { value: "capital_gains", label: "Capital Gains", icon: Coins },
-  { value: "business", label: "Business Income", icon: BadgeDollarSign },
   { value: "agriculture", label: "Agriculture", icon: Leaf },
   { value: "foreign_income_assets", label: "Non-Resident", icon: Link2 },
   { value: "aop_company_links", label: "AOP / Company", icon: Handshake },
@@ -190,7 +191,7 @@ export function WizardSetupStep({
           title="Who is filing?"
           description="Are you filing for yourself or for your business?"
         />
-        <div className={`grid gap-4 ${BUSINESS_FILING_ENABLED ? "sm:grid-cols-2" : ""}`}>
+        <div className="grid gap-4 sm:grid-cols-2">
           <BigChoiceCard
             icon={UserRound}
             title="Myself"
@@ -198,15 +199,14 @@ export function WizardSetupStep({
             selected={filerType === "myself"}
             onClick={() => onFilerTypeChange("myself")}
           />
-          {BUSINESS_FILING_ENABLED && (
-            <BigChoiceCard
-              icon={Briefcase}
-              title="My Business / Client"
-              description="Business or practitioner"
-              selected={filerType === "my_business"}
-              onClick={() => onFilerTypeChange("my_business")}
-            />
-          )}
+          <BigChoiceCard
+            icon={Briefcase}
+            title="My Business / Client"
+            description="Business or practitioner"
+            selected={false}
+            disabled
+            onClick={() => onFilerTypeChange("my_business")}
+          />
         </div>
       </div>
     );
@@ -247,14 +247,10 @@ export function WizardSetupStep({
             // Sales tax returns are filed from the separate Sales Tax module, so
             // the card is not offered here. A draft saved earlier with it
             // selected still shows the card so it can be unticked.
-            // Incomplete income types are hidden the same way — see
-            // lib/tax/income-source-visibility.ts (salary, pension, freelancer
-            // and business stay offered on new filings).
             .filter(
               (source) =>
-                (source.value !== "sales_tax_fed_withholding" ||
-                  incomeSources.includes(source.value)) &&
-                isIncomeSourceOffered(source.value, incomeSources),
+                source.value !== "sales_tax_fed_withholding" ||
+                incomeSources.includes(source.value),
             )
             .map((source) => (
               <CompactSelectableCard
@@ -262,6 +258,7 @@ export function WizardSetupStep({
                 icon={source.icon}
                 label={source.label}
                 selected={incomeSources.includes(source.value)}
+                disabled={isComingSoonIncomeSource(source.value)}
                 onClick={() => onIncomeSourceToggle(source.value)}
               />
             ))}
@@ -269,12 +266,12 @@ export function WizardSetupStep({
         {SALES_TAX_ENABLED && (
           <p className="text-xs text-muted-foreground">
             Sales tax returns are not part of this filing. File them from the{" "}
-            <a
+            <Link
               href="/tax/sales-tax"
               className="font-medium text-amanah underline"
             >
               Sales Tax section
-            </a>
+            </Link>
             .
           </p>
         )}

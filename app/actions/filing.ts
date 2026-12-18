@@ -10,6 +10,7 @@ import { createNotification } from "@/app/actions/notifications";
 import { generateFilingPacketAction } from "@/app/actions/packet";
 import { authOptions } from "@/lib/auth";
 import { BUSINESS_FILING_ENABLED } from "@/lib/feature-flags";
+import { validateAvailableIncomeSources } from "@/lib/tax/income-source-visibility";
 import {
   FILING_STATUS,
   getApprovalBlockers,
@@ -136,6 +137,8 @@ function parseFilingDraftInput(
   }
 
   const incomeSources = formData.getAll("incomeSources").map(String);
+  const sourceError = validateAvailableIncomeSources(incomeSources);
+  if (sourceError) return { error: sourceError } as const;
 
   // Business income is offered on individual filings; the "My Business /
   // Client" product entry (gated by BUSINESS_FILING_ENABLED) is enforced in
@@ -1451,6 +1454,8 @@ export async function updateFilingDraftAction(
       return { success: false, error: "Invalid wizard completion step" };
     }
     if (formData.incomeSources !== undefined) {
+      const sourceError = validateAvailableIncomeSources(formData.incomeSources);
+      if (sourceError) return { success: false, error: sourceError };
       if (formData.incomeSubcategorySelections === undefined) {
         return {
           success: false,

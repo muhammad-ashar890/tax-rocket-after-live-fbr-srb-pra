@@ -1,43 +1,30 @@
-/**
- * Income-source card visibility for the filing wizard.
- *
- * Only the income types confirmed end-to-end are offered on new filings:
- * salary, pension, freelancer (services) and business income. (The separate
- * "Who is filing? -> My Business / Client" product entry is gated by
- * BUSINESS_FILING_ENABLED in the setup step, not here.) Every other card stays
- * in the wizard's option list (labels, summaries and tests depend on those
- * entries) but is filtered out of the grid unless a saved draft already selected
- * it — so older drafts can still review and untick those cards.
- *
- * Re-enable everything with NEXT_PUBLIC_TAXROCKET_ALL_INCOME_SOURCES=true
- * before a build — nothing is ever removed from the codebase. (The separate
- * Sales Tax / FED card keeps its own module flag and is unaffected here.)
+/** Normal income sources enabled for new and updated filings.
+ * Sales Tax / FED keeps its independent, existing handling.
  */
-
-/** Income types offered on new filings. */
 export const OFFERED_INCOME_SOURCES = [
-  "salary",
-  "pension",
-  "services",
-  "business",
+  "salary", "pension", "services", "business",
 ] as const;
 
-const OFFERED_SET: ReadonlySet<string> = new Set(OFFERED_INCOME_SOURCES);
+export const COMING_SOON_INCOME_SOURCES = [
+  "property_rent", "bank_profit", "dividend", "capital_gains",
+  "agriculture", "foreign_income_assets", "aop_company_links",
+  "other_income", "imports", "advance_tax",
+] as const;
 
-/**
- * Whether the wizard should show this income card.
- *
- * @param value    the card's source value (e.g. "salary")
- * @param selected sources already selected on the current draft — a selected
- *                 card always stays visible so it can be unticked
- */
-export function isIncomeSourceOffered(
-  value: string,
-  selected: readonly string[],
-): boolean {
-  if (process.env.NEXT_PUBLIC_TAXROCKET_ALL_INCOME_SOURCES === "true") {
-    return true;
+const comingSoon = new Set<string>(COMING_SOON_INCOME_SOURCES);
+
+/** This policy is independent of client-provided flags and state. */
+export function isComingSoonIncomeSource(value: string): boolean {
+  return comingSoon.has(value);
+}
+
+/** Validate untrusted inputs at each server-side incomeSources write. */
+export function validateAvailableIncomeSources(input: unknown): string | null {
+  if (!Array.isArray(input) || input.some((source) => typeof source !== "string")) {
+    return "Invalid income sources";
   }
-  if (OFFERED_SET.has(value)) return true;
-  return selected.includes(value);
+  if (input.some(isComingSoonIncomeSource)) {
+    return "One or more selected income sources are not available yet. Please remove them and try again.";
+  }
+  return null;
 }

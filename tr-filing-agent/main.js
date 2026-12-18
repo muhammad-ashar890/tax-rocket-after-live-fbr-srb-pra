@@ -98,6 +98,7 @@ function getRealAutofillMode() {
   const raw = String(process.env.TAXROCKET_REAL_AUTOFILL || "")
     .trim()
     .toLowerCase();
+    if (!raw) return app.isPackaged ? "live" : "off";
   if (raw === "dry" || raw === "dryrun" || raw === "dry-run") return "dry";
   if (
     raw === "1" ||
@@ -5092,7 +5093,9 @@ async function runLocalIrisNavigationCheck(jobContext, job) {
   // genuine checkpoint. Save/Submit remain untouched either way.
   onStep(
     navigationComplete ? "inspection_complete" : "inspection_pause",
-    `Navigation checkpoint: ${outcome.requiredAction}. Local structure file: ${inspectionPath}`,
+    inspectionPath
+      ? `Navigation checkpoint: ${outcome.requiredAction}. Local structure file: ${inspectionPath}`
+      : `Navigation checkpoint: ${outcome.requiredAction}.`,
   );
   if (navigationComplete) {
     return {
@@ -10135,6 +10138,7 @@ async function pauseAssistedPilot(job, windowInstance, input) {
   // pause so the live portal's DOM can be mapped without waiting for a
   // hard failure. Files land under userData/jobs/<jobId>/.
   try {
+    if (launchState.flow !== "fbr") {
     const fsMod = await import("fs/promises");
     const dumpDir = getWorkerTempDir(job.id);
     await fsMod.mkdir(dumpDir, { recursive: true });
@@ -10168,6 +10172,7 @@ async function pauseAssistedPilot(job, windowInstance, input) {
       "progress",
       `Pause evidence saved: ${path.join(dumpDir, `pause-${input.requiredAction}-${stamp}.html`)}`,
     );
+    }
   } catch {
     // Evidence capture is best-effort; never block the pause itself.
   }
@@ -10870,6 +10875,8 @@ async function runLocalTaxAssistedFilingFlow(jobContext, job) {
  * Returns the dump folder path (also embedded into the error message).
  */
 function writePortalInspectionToDisk(inspection, job = null) {
+  // FBR diagnostics may be saved only by the explicit Support export (no job).
+  if (launchState.flow === "fbr" && job) return null;
   const state = lastTourStateKey
     ? navigationStates.get(lastTourStateKey)
     : null;
@@ -10899,7 +10906,9 @@ function writePortalInspectionToDisk(inspection, job = null) {
     mode: "live_return_navigation_only",
     taxYear: job?.payload?.taxYear || lastNavigationOptions.taxYear || null,
     notice:
-      "No input values, storage, cookies, HTML or screenshots captured. Review metadata before sharing.",
+      launchState.flow === "fbr"
+        ? "Portal structure metadata may contain sensitive information. Review the file before sharing."
+        : "No input values, storage, cookies, HTML or screenshots captured. Review metadata before sharing.",
     inspection,
   };
   const filePath = path.join(dir, "latest-portal-inspection.json");
@@ -10911,6 +10920,7 @@ async function saveFailureDump(job, error) {
   try {
     const inspection = await captureDomEvidence(workerWindow || loginWindow);
     const filePath = writePortalInspectionToDisk(inspection, job);
+    if (!filePath) return null;
     pushStatus("progress", `Read-only portal structure saved to: ${filePath}`);
     return path.dirname(filePath);
   } catch {
@@ -10961,6 +10971,7 @@ const HTML_SNAPSHOT_SCRIPT = `(() => {
 })()`;
 
 async function saveHtmlSnapshot(windowInstance, job, label) {
+  if (launchState.flow === "fbr") return null;
   try {
     // Debug snapshots are opt-in (TAXROCKET_AGENT_DEBUG_ARTIFACTS=1); end-user
     // runs never write page HTML to disk.
@@ -11009,6 +11020,7 @@ async function saveHtmlSnapshot(windowInstance, job, label) {
 // Phase 1 (fix46). Full census of every IRIS tab (values included) for the
 // run: LOCAL log folder only. The job result carries a compact summary.
 function writeCensusToDisk(job, data) {
+  if (launchState.flow === "fbr") return null;
   try {
     const dir = getAgentLogDir();
     fs.mkdirSync(dir, { recursive: true });
@@ -11038,6 +11050,7 @@ function writeCensusToDisk(job, data) {
 }
 
 async function writeJobLogToDisk(job, data) {
+  if (launchState.flow === "fbr") return null;
   try {
     // Job-log writing is opt-in (TAXROCKET_AGENT_DEBUG_ARTIFACTS=1); end-user
     // runs never write TaxRocketAgentLogs files. Callers already skip their

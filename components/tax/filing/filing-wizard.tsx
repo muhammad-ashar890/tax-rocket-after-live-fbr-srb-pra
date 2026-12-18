@@ -1,5 +1,7 @@
 "use client";
 
+import { isComingSoonIncomeSource } from "@/lib/tax/income-source-visibility";
+
 import { countUploadedDocumentSlots } from "@/lib/tax/document-slot-count";
 import { getBusinessDocumentIntakeAction } from "@/app/actions/business-intake";
 import {
@@ -999,6 +1001,7 @@ export function FilingWizard({
 
   const toggleIncomeSource = useCallback(
     (value: TaxIncomeSource) => {
+      if (isComingSoonIncomeSource(value)) return;
       setFilingActionError(null);
       resetForSetupChange();
       if (incomeSources.includes(value)) {

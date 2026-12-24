@@ -43,7 +43,7 @@ export const AUTHORITIES: readonly AuthorityInfo[] = [
     code: "KPRA",
     name: "KPRA (Khyber Pakhtunkhwa)",
     scope: "Sales tax on services",
-    enabled: false,
+    enabled: true,
   },
   {
     code: "BRA",

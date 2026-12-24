@@ -486,7 +486,7 @@ export function SalesTaxWizard({
     return () => cancelAnimationFrame(raf);
   }, [touched, setupErrorTick]);
 
-  const isFbrFiling = Boolean(filingId) && !srbData && authorities[0] !== "SRB";
+  const isFbrFiling = Boolean(filingId) && !srbData && authorities[0] === "FBR";
 
   useEffect(() => {
     if (!filingId || !isFbrFiling) return;
@@ -673,7 +673,7 @@ export function SalesTaxWizard({
         index <= REVIEW_STEP &&
         index < Math.max(step, Math.min(furthest, REVIEW_STEP)) &&
         setupErrors.slice(0, index + 1).every(error => error === null);
-    const provincialBank = index === BANK_STEP && !created && authorities.length === 1 && ["PRA", "SRB"].includes(authorities[0]);
+    const provincialBank = index === BANK_STEP && !created && authorities.length === 1 && ["PRA", "SRB", "KPRA"].includes(authorities[0]);
     return { label: provincialBank ? "Bank Intelligence" : label, completed, current, canNavigate: !submitting && (created || index <= REVIEW_STEP) };
   });
 
@@ -996,11 +996,11 @@ export function SalesTaxWizard({
     setAuthorities((current) => {
       // PRA is one authority per return; do not let a saved FBR selection
       // silently take priority over an explicit PRA choice.
-      const next = code === "PRA"
-        ? (current.length === 1 && current.includes("PRA") ? [] : ["PRA"])
+      const next = code === "PRA" || code === "KPRA"
+        ? (current.length === 1 && current.includes(code) ? [] : [code])
         : current.includes(code)
           ? current.filter((item) => item !== code)
-          : [...current.filter((item) => item !== "PRA"), code];
+          : [...current.filter((item) => item !== "PRA" && item !== "KPRA"), code];
       recordTrace({
         scope: "wizard",
         event: "field_changed",
@@ -1100,6 +1100,7 @@ export function SalesTaxWizard({
         setActionError(started.error);
         return;
       }
+      if (authorityCheck.value[0] === "KPRA") { window.location.assign("/tax/sales-tax/" + started.id); return; }
       // An SRB return has its own steps; they open on this same screen.
       if (authorityCheck.value[0] === "SRB") {
         const srbLoaded = await getSrbFilingAction(started.id);
@@ -1665,7 +1666,9 @@ export function SalesTaxWizard({
             ? "Click Continue below to go back to Sales invoices, or click any step on the left to jump directly to it."
             : matchingDraft
               ? `An existing ${matchingDraft.approval === "current" ? "approved " : ""}draft already exists for ${periodLabel} (${getAuthorityName(matchingDraft.authority)}). Clicking "Open existing draft" opens it at Step 5 (Sales invoices).`
-              : authorityCheck.ok && authorityCheck.value[0] === "SRB"
+              : authorityCheck.ok && authorityCheck.value[0] === "KPRA"
+                ? "Create a local KPRA services worksheet for this month."
+                : authorityCheck.ok && authorityCheck.value[0] === "SRB"
                 ? "This creates a draft return for the month. Nothing is filed with SRB. Next, you will enter your sales and purchase invoices."
                 : authorityCheck.ok && authorityCheck.value[0] === "PRA"
                   ? "This creates a local monthly PRA draft only. Nothing is calculated as an official liability, filed or paid."

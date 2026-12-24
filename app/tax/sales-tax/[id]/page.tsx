@@ -1,3 +1,5 @@
+import { getKpraMonth } from "@/app/actions/sales-tax-kpra";
+import { KpraMonth } from "@/components/tax/sales-tax/kpra/kpra-month";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -29,6 +31,8 @@ export default async function SalesTaxMonthPage({
 
   // A Sindh services month has its own steps.
   if (!result.success) {
+    const kpra = await getKpraMonth(params.id);
+    if (kpra) return <KpraMonth data={kpra} />;
     const srb = await getSrbFilingAction(params.id);
     if (srb.success) {
       appendServerTrace(session.user.email, {

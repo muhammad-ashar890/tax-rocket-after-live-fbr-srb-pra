@@ -345,7 +345,7 @@ export async function saveSalesTaxProfileAction(input: {
       }
       // Creating a PRA month must not erase FBR/SRB authorities already saved
       // on a matched business. Other authority paths retain their behavior.
-      const profileData = target && authorities.includes("PRA")
+      const profileData = target && (authorities.includes("PRA") || authorities.includes("KPRA"))
         ? { ...data, authorities: JSON.stringify(Array.from(new Set([...parseStoredAuthorities(target.authorities), ...authorities]))) }
         : data;
       const saved = target
@@ -443,7 +443,7 @@ export async function startSalesTaxMonthAction(input: {
           error: "This business was not found.",
         };
       profile = chosen;
-    } else if ((input.authority === "FBR" || input.authority === "SRB") && businesses.length > 1) {
+    } else if ((input.authority === "FBR" || input.authority === "SRB" || input.authority === "KPRA") && businesses.length > 1) {
       return {
         success: false as const,
         error: "Choose which business this return is for.",
@@ -452,7 +452,7 @@ export async function startSalesTaxMonthAction(input: {
 
     const authority = String(input.authority ?? "");
     // PRA must use its own atomic draft/filing linker, never the generic FBR/SRB path.
-    if (authority !== "FBR" && authority !== "SRB") {
+    if (authority !== "FBR" && authority !== "SRB" && authority !== "KPRA") {
       return { success: false as const, error: "This authority requires its own return flow." };
     }
     const allowed = parseStoredAuthorities(profile.authorities);
@@ -476,6 +476,8 @@ export async function startSalesTaxMonthAction(input: {
           "Sindh services returns are supported from July 2025 onwards. Choose a later month.",
       };
     }
+
+    if (authority === "KPRA" && firstDayOfMonth(period.value) < "2025-07-01") return {success:false as const,error:"KPRA worksheets support July 2025 onwards."};
 
     // One return per business, authority and month: starting it again opens the same one.
     const where = {

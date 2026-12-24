@@ -5,7 +5,7 @@ import { categoryAllowed, isSrbBankCategory, SRB_BANK_CATEGORIES, type SrbBankSt
 const MAX_GEMINI_ROWS = 30;
 
 /** Optional bounded refinement for genuinely unclear rows. It never changes reviewed categories or return figures. */
-export async function refineUnclearBankRows(rows: SrbBankStatement["rows"], userId: string, authority: "srb"|"pra") {
+export async function refineUnclearBankRows(rows: SrbBankStatement["rows"], userId: string, authority: "srb"|"pra"|"kpra") {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   const unclear = rows.filter((row) => row.suggestion === "OTHER" && detectDirection(row) !== "INVALID").slice(0, MAX_GEMINI_ROWS);
   if (!apiKey || !unclear.length) return;

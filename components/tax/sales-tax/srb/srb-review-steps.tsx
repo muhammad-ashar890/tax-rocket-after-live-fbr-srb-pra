@@ -256,7 +256,7 @@ export function SrbReviewStep({
       {approved && review.approval && !isSubmitted && (
         <p className="flex items-start gap-2 rounded-xl border border-amanah/20 bg-amanah/5 p-3 text-sm text-foreground">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-amanah" />
-          <span>You approved this worksheet on {formatApprovedDate(review.approval.approvedAt)}. Continue to Step 10 (SRB Connect) to review e-SRB yourself or record your acknowledgement metadata after you file.</span>
+          <span>You approved this worksheet on {formatApprovedDate(review.approval.approvedAt)}. Continue to SRB Connect to review e-SRB yourself or record your acknowledgement metadata after you file.</span>
         </p>
       )}
       {review.approval && !approved && (

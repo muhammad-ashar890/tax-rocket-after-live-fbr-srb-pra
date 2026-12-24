@@ -22,8 +22,9 @@
  * Cross-document departures (refresh, tab close, external links) are not
  * covered here; callers keep their beforeunload and link-capture guards.
  *
- * This never silently discards unsaved work: it either keeps the user on the
- * route or leaves only after shouldBlock() returned false.
+ * Limitation: the fallback cannot reliably cancel a multi-entry history jump
+ * before an application router unmounts the form. Save work frequently; this
+ * is not a guarantee against data loss. See the real-browser regression test.
  */
 
 export function hasNavigationApi(): boolean {

@@ -15,7 +15,7 @@
  */
 
 import ExcelJS from "exceljs";
-import { PRA_WORKPAPER_FIELDS, validatePraWorkpaper, type PraInvoiceDirection, type PraWorkpaperData } from "./workpapers";
+import { PRA_LOCATION_FIELDS, PRA_PURCHASE_CHECKS, PRA_WORKPAPER_FIELDS, validatePraWorkpaper, type PraInvoiceDirection, type PraWorkpaperData } from "./workpapers";
 
 /** 4 MiB, matching the PRA evidence per-file ceiling. A text sheet needs far less. */
 export const MAX_PRA_IMPORT_BYTES = 4 * 1024 * 1024;
@@ -36,7 +36,7 @@ export type PraInvoiceImportResult =
  * is intentionally absent: it is forced from the step the user is on, so a
  * sales sheet can never create purchase records.
  */
-export const PRA_INVOICE_SHEET_FIELDS = PRA_WORKPAPER_FIELDS.INVOICE.filter((field) => field.key !== "direction");
+export const PRA_INVOICE_SHEET_FIELDS = PRA_WORKPAPER_FIELDS.INVOICE.filter((field) => field.key !== "direction" && !PRA_PURCHASE_CHECKS.includes(field.key) && !PRA_LOCATION_FIELDS.includes(field.key));
 
 export const PRA_INVOICE_SHEET_HEADERS = PRA_INVOICE_SHEET_FIELDS.map((field) => field.label);
 
@@ -321,4 +321,40 @@ export async function parsePraInvoiceImport(input: {
   else if (skippedCommentRows.length > 0) warnings.push(`Skipped template note row(s): ${skippedCommentRows.join(", ")}.`);
   if (noteBudget === 0) warnings.push("Further formatting notes were omitted; review the imported rows against the original documents.");
   return { ok: true, rows: parsedRows, skippedBlankRows, skippedCommentRows: skippedCommentRows.filter((row) => row > 0), warnings };
+}
+
+/**
+ * Advisory only: invoice numbers can legitimately repeat for different parties.
+ * Counts potential same-direction repeats without silently deduplicating or
+ * declaring tax treatment. Old, unreadable records make the check incomplete.
+ */
+export function praInvoiceImportRepeatWarnings(
+  direction: PraInvoiceDirection,
+  incoming: readonly PraWorkpaperData[],
+  existing: readonly { schemaVersion: number; data: unknown }[],
+): string[] {
+  const normalize = (value: unknown) => typeof value === "string" ? value.trim().toLocaleLowerCase("en-US") : "";
+  const known = new Set<string>(), inFile = new Set<string>();
+  let unknownExisting = false, againstSaved = 0, withinFile = 0;
+  for (const row of existing) {
+    if (![1, 2, 3].includes(row.schemaVersion) || !row.data || typeof row.data !== "object" || Array.isArray(row.data)) { unknownExisting = true; continue; }
+    const value = row.data as Record<string, unknown>;
+    if (value.direction !== "SALES" && value.direction !== "PURCHASE") { unknownExisting = true; continue; }
+    if (value.direction === direction) {
+      const number = normalize(value.number);
+      if (!number) unknownExisting = true; else known.add(number);
+    }
+  }
+  for (const row of incoming) {
+    const number = normalize(row.number);
+    if (!number) continue; // Shared input validation is responsible for required numbers.
+    if (known.has(number)) againstSaved++;
+    if (inFile.has(number)) withinFile++;
+    inFile.add(number);
+  }
+  const warnings: string[] = [];
+  if (againstSaved) warnings.push(`${againstSaved} imported invoice row(s) have a number already saved in this direction. Check parties and sources; this is not a confirmed duplicate.`);
+  if (withinFile) warnings.push(`${withinFile} imported invoice row(s) repeat a number within this file. Check parties and sources; this is not a confirmed duplicate.`);
+  if (unknownExisting) warnings.push("Some saved invoice records could not be compared for repeated numbers. Review the saved records manually.");
+  return warnings;
 }

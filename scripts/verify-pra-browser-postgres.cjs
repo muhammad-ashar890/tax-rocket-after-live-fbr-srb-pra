@@ -239,14 +239,15 @@ const pdf = Buffer.from('%PDF-1.4\n% Synthetic PRA evidence, no personal data.\n
     await scenario.getByText('Illustrative tax:', { exact: true }).waitFor();
     assert.match(await scenario.innerText(), /16,000\.00/); assert.match(await scenario.innerText(), /Not tax payable/);
     assert.match(await scenario.innerText(), /2026-12-15/); assert.match(await scenario.innerText(), /Not validated due dates/);
-    await page.getByRole('button', { name: 'Mark local checklist reviewed' }).click();
-    await page.getByText('Local preparation checklist marked reviewed.', { exact: false }).first().waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Mark local checklist reviewed' }).isDisabled(), true);
+    await page.getByText('Local checklist marking is temporarily unavailable', { exact: false }).waitFor();
+    assert.equal((await prisma.praPreparationDraft.findUniqueOrThrow({ where: { id: draft.id } })).reviewedAt, null);
     await page.getByRole('button', { name: 'Back to evidence' }).click();
     const purchaseItem = paper.locator('li').filter({hasText:'Purchase invoice · PURCHASE-001'});
     await purchaseItem.getByRole('button',{name:'Edit',exact:true}).click();
     await paper.getByLabel('Tax shown on invoice (PKR)').fill('1100');
     await paper.getByRole('button',{name:'Save changes',exact:true}).click();
-    await paper.getByText('Workpaper saved.',{exact:false}).waitFor();
+    await paper.getByText('Workpaper saved; no tax or filing decision was made.',{exact:false}).waitFor();
     await page.getByRole('button', { name: 'Review preparation' }).click();
     await capital.getByText('Source invoice changed since plan creation.',{exact:false}).waitFor();
     assert.match(await capital.innerText(), /Nothing was changed automatically/);
@@ -277,7 +278,7 @@ const pdf = Buffer.from('%PDF-1.4\n% Synthetic PRA evidence, no personal data.\n
     const pageB = await contexts[1].newPage(); await pageB.goto(`${origin}/tax/sales-tax/pra`, { waitUntil: 'networkidle' });
     assert.equal(await pageB.getByText('Synthetic Business', { exact: false }).count(), 0);
     assert.deepEqual(errors, []);
-    console.log(`PRA browser + PostgreSQL passed (${viewport.width}x${viewport.height}): auth, draft, encrypted evidence, isolation, workpapers, CSV, scenarios, local-review reset and reload (synthetic only).`);
+    console.log(`PRA browser + PostgreSQL passed (${viewport.width}x${viewport.height}): auth, draft, encrypted evidence, isolation, workpapers, CSV, scenarios, disabled legacy review and reload (synthetic only).`);
     await Promise.all(contexts.map((context) => context.close()));
   } finally {
     if (browser) await browser.close();

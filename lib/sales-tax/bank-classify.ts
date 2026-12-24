@@ -372,6 +372,9 @@ export function classifySalesTaxBankRow(
         ambiguous: false,
       };
     }
+    if (/\b(loan received|loan disbursement|loan proceeds)\b/.test(text)) {
+      return { category: "LOAN_RECEIVED", classificationStatus: "AUTO_SUGGESTED", confidence: 0.94, reason: "Narration indicates loan proceeds.", ambiguous: false };
+    }
     if (hasAny(text, OWNER_CAPITAL_LOAN_TERMS)) {
       return {
         category: "OWNER_CAPITAL_OR_LOAN",
@@ -435,6 +438,12 @@ export function classifySalesTaxBankRow(
       reason: "Bank service fee, SMS charge, or banking levy.",
       ambiguous: false,
     };
+  }
+  if (/\b(loan repayment|loan instalment|loan installment|finance repayment)\b/.test(text)) {
+    return { category: "LOAN_REPAYMENT", classificationStatus: "AUTO_SUGGESTED", confidence: 0.94, reason: "Narration indicates a loan repayment.", ambiguous: false };
+  }
+  if (/\b(asset purchase|purchase of machinery|machinery purchase|purchase of equipment|equipment purchase)\b/.test(text)) {
+    return { category: "ASSET_PURCHASE", classificationStatus: "AUTO_SUGGESTED", confidence: 0.9, reason: "Narration indicates an asset purchase.", ambiguous: false };
   }
   if (hasAny(text, OPERATING_UTILITY_TERMS)) {
     return {
@@ -509,6 +518,7 @@ Allowed categories for CREDITS (credit > 0, debit = 0):
 - EXPORT_PROCEEDS
 - SALES_RETURN_OR_REFUND
 - OWNER_CAPITAL_OR_LOAN
+- LOAN_RECEIVED
 - INTERNAL_TRANSFER
 - OTHER_CREDIT
 
@@ -517,6 +527,8 @@ Allowed categories for DEBITS (debit > 0, credit = 0):
 - IMPORT_CUSTOMS_DUTY
 - FBR_SALES_TAX_PAYMENT
 - OPERATING_OR_UTILITY_EXPENSE
+- ASSET_PURCHASE
+- LOAN_REPAYMENT
 - BANK_CHARGES
 - INTERNAL_TRANSFER
 - OTHER_DEBIT

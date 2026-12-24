@@ -105,8 +105,8 @@ function normaliseSuggestedText(printed: string, fieldKey: string): string | nul
   return text;
 }
 
-const WITHHOLDING_DESTINATION = "Withholding workpaper — “Bank verification & evidence” step";
-const PORTAL_DESTINATION = "Portal evidence workpaper — “Bank verification & evidence” step";
+const WITHHOLDING_DESTINATION = "Withholding workpaper — “Bank Intelligence” step";
+const PORTAL_DESTINATION = "Portal evidence workpaper — “Bank Intelligence” step";
 const NOT_AN_INVOICE_FIELD = "Not an invoice workpaper field; add it to “Source / review notes” yourself if it matters";
 
 /** Where each extracted key belongs when it is not this direction's invoice field. */
@@ -124,7 +124,7 @@ const OTHER_DESTINATIONS: Record<string, string> = {
   cpr_shown: PORTAL_DESTINATION,
   payment_date_shown: PORTAL_DESTINATION,
   payment_amount_shown: PORTAL_DESTINATION,
-  refund_amount_shown: "Refund or correction evidence — “Bank verification & evidence” step",
+  refund_amount_shown: "Refund or correction evidence — “Bank Intelligence” step",
   reference_number: PORTAL_DESTINATION,
 };
 

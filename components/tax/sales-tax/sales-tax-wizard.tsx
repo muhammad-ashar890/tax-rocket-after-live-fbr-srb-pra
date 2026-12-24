@@ -530,6 +530,7 @@ export function SalesTaxWizard({
       }
       return { SALES: nextSales, PURCHASES: nextPurchases };
     });
+    setFurthest(previous => Math.min(previous, step));
     setInvoices(next);
     invalidateClientApproval();
     if (filingId && isFbrFiling) {
@@ -653,16 +654,27 @@ export function SalesTaxWizard({
 
   // One rail for the whole wizard: the four setup steps, the three invoice
   // steps, bank verification, and the final figures/review steps.
+  let progressLimit = furthest;
+  if (created) {
+    if (!invoices.sales && !nilConfirmed.SALES) progressLimit = Math.min(progressLimit, SETUP_STEPS.length);
+    if (!invoices.purchases && !nilConfirmed.PURCHASES) progressLimit = Math.min(progressLimit, SETUP_STEPS.length + 1);
+    if (invoiceStepBlock(2)) progressLimit = Math.min(progressLimit, BANK_STEP - 1);
+    if (manualDirty) progressLimit = Math.min(progressLimit, step);
+    if (bankBlockedForRail) progressLimit = Math.min(progressLimit, BANK_STEP);
+    if (figuresDirty) progressLimit = Math.min(progressLimit, FIGURES_STEP);
+    if (!approvedNow) progressLimit = Math.min(progressLimit, APPROVE_STEP);
+  }
   const railItems: StepsRailItem[] = allSteps.map((label, index) => {
     const current = editingBusiness ? index === 0 : index === step;
     const blockedAtOrAfterBank = bankBlockedForRail && index >= BANK_STEP;
     const completed = created
-      ? !current && !blockedAtOrAfterBank && index < Math.max(step, furthest)
+      ? !current && !blockedAtOrAfterBank && index < progressLimit
       : !current &&
         index <= REVIEW_STEP &&
         index < Math.max(step, Math.min(furthest, REVIEW_STEP)) &&
-        setupErrors[index] === null;
-    return { label, completed, current };
+        setupErrors.slice(0, index + 1).every(error => error === null);
+    const provincialBank = index === BANK_STEP && !created && authorities.length === 1 && ["PRA", "SRB"].includes(authorities[0]);
+    return { label: provincialBank ? "Bank Intelligence" : label, completed, current, canNavigate: !submitting && (created || index <= REVIEW_STEP) };
   });
 
   const summaryRows = [
@@ -1839,9 +1851,23 @@ export function SalesTaxWizard({
         showRail
         railItems={railItems}
         summaryRows={summaryRows}
-        blockers={editingBusiness && businessError ? [businessError] : blockers}
+        blockers={editingBusiness && businessError ? [businessError] : actionError ? [actionError] : blockers}
         onRailItemClick={(index) => {
-          if (pendingPraSetup) return;
+          if (pendingPraSetup || submitting) return;
+          if (!editingBusiness && index === step + 1 && (!created || step < APPROVE_STEP)) {
+            if (!created && step === REVIEW_STEP) return;
+            goNext();
+            return;
+          }
+          if (!created && index > step && setupErrors.slice(step, index).some(Boolean)) {
+            setTouched(true);
+            setActionError("Complete the required setup details before opening " + allSteps[index] + ".");
+            return;
+          }
+          if (created && index > step && index > Math.max(step + 1, progressLimit)) {
+            setActionError("Open " + allSteps[Math.max(step, progressLimit)] + " and complete it before opening " + allSteps[index] + ".");
+            return;
+          }
           setActionError(null);
           if (created && (inInvoices || inBank) && index !== step) {
             const blocked =
@@ -1892,7 +1918,7 @@ export function SalesTaxWizard({
               }
             }
             // The last two steps open only after the ones before them.
-            if (index >= FIGURES_STEP && index > furthest) return;
+
             if (index === FBR_CONNECT_STEP && !approvedNow) {
               setActionError("Approve this return before opening FBR Connect.");
               return;
@@ -1916,6 +1942,7 @@ export function SalesTaxWizard({
             },
           });
           setEditingBusiness(false);
+          setFurthest(previous => Math.max(previous, index));
           setStep(index);
           window.scrollTo({ top: 0, behavior: "smooth" });
           if (created && index === APPROVE_STEP) void refreshReview();
@@ -1932,14 +1959,16 @@ export function SalesTaxWizard({
               , so we opened that existing draft here instead of creating a
               second one.
             </span>
-            {furthest > step && (
+            {progressLimit > step && (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 className="h-7 bg-background text-xs"
                 onClick={() => {
-                  const target = Math.min(furthest, APPROVE_STEP);
+                  const target = Math.min(progressLimit, APPROVE_STEP);
+                  const blocked = moveBlock(target);
+                  if (blocked) { setActionError(blocked); return; }
                   setEditingBusiness(false);
                   setStep(target);
                   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1957,7 +1986,7 @@ export function SalesTaxWizard({
                   });
                 }}
               >
-                Jump to {stepLabelOf(Math.min(furthest, APPROVE_STEP))}
+                Jump to {stepLabelOf(Math.min(progressLimit, APPROVE_STEP))}
               </Button>
             )}
           </div>

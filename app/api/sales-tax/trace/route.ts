@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   // Sales Tax module gate — see lib/feature-flags.ts.
-  if (!SALES_TAX_ENABLED) {
+  if (!SALES_TAX_ENABLED || process.env.NEXT_PUBLIC_TAXROCKET_WEB_DIAGNOSTICS !== "1") {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   // Sales Tax module gate — see lib/feature-flags.ts.
-  if (!SALES_TAX_ENABLED) {
+  if (!SALES_TAX_ENABLED || process.env.NEXT_PUBLIC_TAXROCKET_WEB_DIAGNOSTICS !== "1") {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
@@ -122,7 +122,7 @@ export async function DELETE() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   // Sales Tax module gate — see lib/feature-flags.ts.
-  if (!SALES_TAX_ENABLED) {
+  if (!SALES_TAX_ENABLED || process.env.NEXT_PUBLIC_TAXROCKET_WEB_DIAGNOSTICS !== "1") {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   clearServerTrace(email);

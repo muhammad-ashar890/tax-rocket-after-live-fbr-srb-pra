@@ -177,8 +177,8 @@ const read = (key, value, confidence = 0.9, reason = 'Printed on the document') 
   assert.match(document.body.textContent, /1250\.50/, 'currency labels and separators are normalised for review');
   assert.match(document.body.textContent, /Could not be stored in “Total shown on invoice \(PKR\)” as read/, 'an unusable amount is shown, not dropped');
   assert.match(document.body.textContent, /about 1400/);
-  assert.match(document.body.textContent, /Withholding workpaper — “Bank verification & evidence” step/);
-  assert.match(document.body.textContent, /Portal evidence workpaper — “Bank verification & evidence” step/);
+  assert.match(document.body.textContent, /Withholding workpaper — “Bank Intelligence” step/);
+  assert.match(document.body.textContent, /Portal evidence workpaper — “Bank Intelligence” step/);
   assert.match(document.body.textContent, /This is the seller[’']s detail/, 'the other party on this direction is not applied');
   assert.match(document.body.textContent, /add it to “Source \/ review notes” yourself/, 'unmapped facts stay visible');
   const reviewed = extractMap.reviewPraInvoiceSuggestions(extractResult.extraction, 'SALES');

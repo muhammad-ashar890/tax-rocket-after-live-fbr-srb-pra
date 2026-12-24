@@ -14,7 +14,7 @@ export type PraOrdinaryInput = {
   periodEnd: string;
   sales: readonly AssumedSale[];
   purchases: readonly AssumedPurchase[];
-  cap: "ordinary-80-assumed" | "no-cap-assumed";
+  cap: "ordinary-90-assumed" | "ordinary-80-assumed" | "no-cap-assumed";
 };
 export type PraOrdinaryResult =
   | { ok: false; error: string }
@@ -22,7 +22,7 @@ export type PraOrdinaryResult =
       selectedSalesTax: string; selectedPurchaseTax: string; assumedEligibleInput: string;
       assumedIneligibleInput: string; pendingInput: string; pendingCount: number;
       assumedCap: string | null; inputUsed: string; inputNotUsedByAssumedCap: string;
-      ordinarySubtotal: string | null };
+      ordinarySubtotal: string | null; excessInput: string };
 
 function paisa(value: unknown): bigint | null {
   if (typeof value !== "string") return null;
@@ -44,8 +44,10 @@ export function calculateOrdinaryWorkingPaper(input: PraOrdinaryInput): PraOrdin
     return { ok: false, error: "Enter a valid period." };
   if (!Array.isArray(input.sales) || !Array.isArray(input.purchases) || input.sales.length + input.purchases.length > 500)
     return { ok: false, error: "A complete, bounded set of invoice choices is required." };
-  if (input.cap !== "ordinary-80-assumed" && input.cap !== "no-cap-assumed")
+  if (input.cap !== "ordinary-90-assumed" && input.cap !== "ordinary-80-assumed" && input.cap !== "no-cap-assumed")
     return { ok: false, error: "Choose a valid cap assumption." };
+  if (input.cap === "ordinary-90-assumed" && (input.periodStart < "2025-07-01" || input.periodEnd > "2026-06-30"))
+    return {ok:false,error:"The 90% illustration is outside its documented research window."};
   if (input.cap === "ordinary-80-assumed" && (input.periodStart < "2026-07-01" || input.periodEnd > "2027-06-30"))
     return { ok: false, error: "The 80% illustration is outside its documented research window." };
   const ids = new Set<string>();
@@ -71,8 +73,9 @@ export function calculateOrdinaryWorkingPaper(input: PraOrdinaryInput): PraOrdin
     } else return { ok: false, error: "Each purchase needs an explicit use assumption." };
   }
   // This rounding is an illustration and is not represented as a PRA rule.
-  const cap = input.cap === "ordinary-80-assumed" ? (output * 80n + 50n) / 100n : null;
-  const used = cap !== null && eligible > cap ? cap : eligible;
+  const percent = input.cap === "ordinary-90-assumed" ? 90n : input.cap === "ordinary-80-assumed" ? 80n : null;
+  const cap = percent === null ? null : (output * percent + 50n) / 100n;
+  const used = output === 0n ? 0n : cap !== null && eligible > cap ? cap : eligible;
   const difference = output - used;
   return { ok: true, mode: "conditional-working-paper", verifiedReturn: false,
     selectedSalesTax: money(output), selectedPurchaseTax: money(purchaseTax),
@@ -81,6 +84,7 @@ export function calculateOrdinaryWorkingPaper(input: PraOrdinaryInput): PraOrdin
     assumedCap: cap === null ? null : money(cap), inputUsed: money(used),
     inputNotUsedByAssumedCap: money(eligible - used),
     // No subtotal when pending, and never represent negative excess as a refund.
+    excessInput: money(difference < 0n ? -difference : 0n),
     ordinarySubtotal: pendingCount || difference < 0n ? null : money(difference),
   };
 }

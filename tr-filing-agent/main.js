@@ -67,6 +67,8 @@ const irisBankCrossSectionGuard = require("./iris-bank-cross-section-guard");
 const irisSalesTaxDriver = require("./iris-sales-tax-driver");
 const srbPortalDriver = require("./srb-portal-driver");
 const { resolveLaunchFlow } = require("./launch-flow");
+const { createPraPortalLauncher } = require("./pra-portal-window");
+const openPraPortal = createPraPortalLauncher({ BrowserWindow, dialog, getParent: () => mainWindow, isBusy: () => activeJobProcessing });
 const REAL_SRB_ROOT = srbPortalDriver.REAL_SRB_ROOT;
 const cashBaselineStore = require("./cash-baseline-store");
 const irisEmployerDriver = require("./iris-employer-driver");
@@ -499,7 +501,7 @@ function redactForLog(value) {
 }
 
 function pushStatus(kind, message) {
-  console.log(`[agent:${kind}] ${redactForLog(message)}`);
+  if (agentDebugArtifactsEnabled()) console.log(`[agent:${kind}] ${redactForLog(message)}`);
   notifyRenderer("status-update", { kind, message });
 }
 
@@ -1074,7 +1076,7 @@ async function navigateIris2DashboardFlow(windowInstance, formLabel) {
         )
         .catch(() => null);
       if (editClicked) {
-        console.log(
+        if (agentDebugArtifactsEnabled()) console.log(
           `[agent] iris2: dblclick did not open the form; clicked row action control "${editClicked}"`,
         );
       }
@@ -1566,6 +1568,7 @@ function focusExistingAgentWindow() {
 }
 
 function applyLaunchUrl(rawValue) {
+  if (rawValue === "taxrocket-connect://pra-portal") { void openPraPortal(); return true; }
   if (!rawValue || !String(rawValue).startsWith("taxrocket-connect://")) {
     return false;
   }
@@ -1932,7 +1935,13 @@ async function ensureWorkerWindow() {
   return workerWindow;
 }
 
+// Single opt-in for automatic local agent diagnostic artifacts.
+function agentDebugArtifactsEnabled() {
+  return process.env.TAXROCKET_AGENT_DEBUG_ARTIFACTS === "1";
+}
+
 async function captureWindowScreenshot(windowInstance, label) {
+  if (!agentDebugArtifactsEnabled()) return null;
   const image = await windowInstance.capturePage();
   return {
     label,
@@ -2663,7 +2672,7 @@ async function reportSelectorDriftToServer(driftData) {
     });
 
     if (!response.ok && process.env.NODE_ENV === "development") {
-      console.warn("[drift-report] Server returned", response.status);
+      if (agentDebugArtifactsEnabled()) console.warn("[drift-report] Server returned", response.status);
     }
   } catch (_error) {
     // Swallow all errors — drift telemetry must never block filing
@@ -2753,7 +2762,15 @@ async function updateLocalJobStatus(jobId, status, body = {}) {
     body: JSON.stringify({
       status,
       ...body,
-      ...(body.executionLog ? { logs: body.executionLog } : {}),
+      ...(!agentDebugArtifactsEnabled() ? {
+        executionLog: undefined,
+        logs: undefined,
+        screenshots: undefined,
+        result: body.result && typeof body.result === "object" && !Array.isArray(body.result)
+          ? { ...body.result, captures: undefined, domEvidence: undefined }
+          : body.result,
+      } : {}),
+      ...(agentDebugArtifactsEnabled() && body.executionLog ? { logs: body.executionLog } : {}),
       ...(body.errorMessage ? { error: body.errorMessage } : {}),
     }),
   });
@@ -3225,7 +3242,7 @@ async function clickClassicTreePanel(windowInstance, headerText) {
   if (clicked) {
     await new Promise((resolve) => setTimeout(resolve, 600));
   } else {
-    console.warn(
+    if (agentDebugArtifactsEnabled()) console.warn(
       `[classic-portal] clickClassicTreePanel("${headerText}") — no matching header found`,
     );
   }
@@ -3291,7 +3308,7 @@ async function clickClassicTreeMenuItem(windowInstance, itemText) {
     // Wait for the JSF form / data table to load after navigation
     await new Promise((resolve) => setTimeout(resolve, 1500));
   } else {
-    console.warn(
+    if (agentDebugArtifactsEnabled()) console.warn(
       `[classic-portal] clickClassicTreeMenuItem("${itemText}") — no matching item found`,
     );
   }
@@ -3474,7 +3491,7 @@ async function fillClassicDataTable(windowInstance, rowDesc, fieldType, value) {
   `);
 
   if (!filled) {
-    console.warn(
+    if (agentDebugArtifactsEnabled()) console.warn(
       `[classic-portal] fillClassicDataTable("${rowDesc}", "${fieldType}", "${value}") — could not find matching row/field`,
     );
   }
@@ -3601,7 +3618,7 @@ async function navigateNewPortalPreRedirectFlow(
       await new Promise((resolve) => setTimeout(resolve, 800));
     }
   } catch (err) {
-    console.warn(
+    if (agentDebugArtifactsEnabled()) console.warn(
       "[classic-portal] FBR5 return type selection failed:",
       err.message,
     );
@@ -3627,7 +3644,7 @@ async function navigateNewPortalPreRedirectFlow(
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
   } catch (err) {
-    console.warn("[classic-portal] FBR6 continue failed:", err.message);
+    if (agentDebugArtifactsEnabled()) console.warn("[classic-portal] FBR6 continue failed:", err.message);
   }
 
   // FBR7: Select "Yes" for tax residency
@@ -3667,7 +3684,7 @@ async function navigateNewPortalPreRedirectFlow(
       await new Promise((resolve) => setTimeout(resolve, 800));
     }
   } catch (err) {
-    console.warn(
+    if (agentDebugArtifactsEnabled()) console.warn(
       "[classic-portal] FBR7 residency declaration failed:",
       err.message,
     );
@@ -3700,7 +3717,7 @@ async function navigateNewPortalPreRedirectFlow(
       steps.push("redirect_accepted");
     }
   } catch (err) {
-    console.warn(
+    if (agentDebugArtifactsEnabled()) console.warn(
       "[classic-portal] FBR8 redirect acceptance failed:",
       err.message,
     );
@@ -3784,7 +3801,7 @@ async function navigateToClassicSection(windowInstance, irisSection) {
 
   const path = resolveClassicSectionPath(irisSection);
   if (!path) {
-    console.warn(
+    if (agentDebugArtifactsEnabled()) console.warn(
       `[classic-portal] No tree path mapped for section: "${irisSection}"`,
     );
     return false;
@@ -3792,20 +3809,20 @@ async function navigateToClassicSection(windowInstance, irisSection) {
 
   const panelExpanded = await clickClassicTreePanel(windowInstance, path.panel);
   if (!panelExpanded) {
-    console.warn(
+    if (agentDebugArtifactsEnabled()) console.warn(
       `[classic-portal] Could not expand panel "${path.panel}" for section "${irisSection}"`,
     );
   }
 
   const itemClicked = await clickClassicTreeMenuItem(windowInstance, path.item);
   if (itemClicked) {
-    console.log(
+    if (agentDebugArtifactsEnabled()) console.log(
       `[classic-portal] Navigated to section: ${path.panel} \u2192 ${path.item}`,
     );
     return true;
   }
 
-  console.warn(
+  if (agentDebugArtifactsEnabled()) console.warn(
     `[classic-portal] Could not click item "${path.item}" in panel "${path.panel}"`,
   );
   return false;
@@ -3856,7 +3873,7 @@ async function navigateClassicPortalFlow(
   steps.push("awaiting_classic_portal");
 
   if (!preRedirectResult.success) {
-    console.warn(
+    if (agentDebugArtifactsEnabled()) console.warn(
       "[classic-portal] Pre-redirect flow may not have completed all screens. Proceeding anyway...",
     );
   }
@@ -10138,7 +10155,7 @@ async function pauseAssistedPilot(job, windowInstance, input) {
   // pause so the live portal's DOM can be mapped without waiting for a
   // hard failure. Files land under userData/jobs/<jobId>/.
   try {
-    if (launchState.flow !== "fbr") {
+    if (agentDebugArtifactsEnabled()) {
     const fsMod = await import("fs/promises");
     const dumpDir = getWorkerTempDir(job.id);
     await fsMod.mkdir(dumpDir, { recursive: true });
@@ -10875,8 +10892,8 @@ async function runLocalTaxAssistedFilingFlow(jobContext, job) {
  * Returns the dump folder path (also embedded into the error message).
  */
 function writePortalInspectionToDisk(inspection, job = null) {
-  // FBR diagnostics may be saved only by the explicit Support export (no job).
-  if (launchState.flow === "fbr" && job) return null;
+  // Explicit Support export (no job) remains available independently.
+  if (job && !agentDebugArtifactsEnabled()) return null;
   const state = lastTourStateKey
     ? navigationStates.get(lastTourStateKey)
     : null;
@@ -10917,6 +10934,7 @@ function writePortalInspectionToDisk(inspection, job = null) {
 }
 
 async function saveFailureDump(job, error) {
+  if (!agentDebugArtifactsEnabled()) return null;
   try {
     const inspection = await captureDomEvidence(workerWindow || loginWindow);
     const filePath = writePortalInspectionToDisk(inspection, job);
@@ -10971,7 +10989,6 @@ const HTML_SNAPSHOT_SCRIPT = `(() => {
 })()`;
 
 async function saveHtmlSnapshot(windowInstance, job, label) {
-  if (launchState.flow === "fbr") return null;
   try {
     // Debug snapshots are opt-in (TAXROCKET_AGENT_DEBUG_ARTIFACTS=1); end-user
     // runs never write page HTML to disk.
@@ -11012,7 +11029,7 @@ async function saveHtmlSnapshot(windowInstance, job, label) {
     }
     return file;
   } catch (error) {
-    console.log("[agent] saveHtmlSnapshot failed:", redactForLog(error));
+    if (agentDebugArtifactsEnabled()) console.log("[agent] saveHtmlSnapshot failed:", redactForLog(error));
     return null;
   }
 }
@@ -11020,7 +11037,7 @@ async function saveHtmlSnapshot(windowInstance, job, label) {
 // Phase 1 (fix46). Full census of every IRIS tab (values included) for the
 // run: LOCAL log folder only. The job result carries a compact summary.
 function writeCensusToDisk(job, data) {
-  if (launchState.flow === "fbr") return null;
+  if (!agentDebugArtifactsEnabled()) return null;
   try {
     const dir = getAgentLogDir();
     fs.mkdirSync(dir, { recursive: true });
@@ -11044,13 +11061,12 @@ function writeCensusToDisk(job, data) {
     fs.writeFileSync(path.join(dir, latestName), json, "utf8");
     return path.join(dir, latestName);
   } catch (error) {
-    console.log("[agent] writeCensusToDisk failed:", redactForLog(error));
+    if (agentDebugArtifactsEnabled()) console.log("[agent] writeCensusToDisk failed:", redactForLog(error));
     return null;
   }
 }
 
 async function writeJobLogToDisk(job, data) {
-  if (launchState.flow === "fbr") return null;
   try {
     // Job-log writing is opt-in (TAXROCKET_AGENT_DEBUG_ARTIFACTS=1); end-user
     // runs never write TaxRocketAgentLogs files. Callers already skip their
@@ -11129,11 +11145,11 @@ async function writeJobLogToDisk(job, data) {
       fs.writeFileSync(path.join(dir, `job-${id}.txt`), textReport, "utf8");
       fs.writeFileSync(path.join(dir, "latest-job.txt"), textReport, "utf8");
     } catch (error) {
-      console.log("[agent] text report not written:", redactForLog(error));
+      if (agentDebugArtifactsEnabled()) console.log("[agent] text report not written:", redactForLog(error));
     }
     return path.join(dir, "latest-job.json");
   } catch (error) {
-    console.log("[agent] writeJobLogToDisk failed:", redactForLog(error));
+    if (agentDebugArtifactsEnabled()) console.log("[agent] writeJobLogToDisk failed:", redactForLog(error));
     return null;
   }
 }
@@ -12504,7 +12520,7 @@ if (!singleInstanceLock) {
     // handoff to the already-running agent, not a user error: Electron
     // forwards this argv to the lock holder's second-instance handler, so
     // this copy can close without showing the already-running dialog.
-    console.info(
+    if (agentDebugArtifactsEnabled()) console.info(
       "[agent] Forwarding connection request to the running TR Filing Agent.",
     );
   } else {
@@ -12541,7 +12557,7 @@ if (!singleInstanceLock) {
         app.setAsDefaultProtocolClient("taxrocket-connect");
       }
     } catch (error) {
-      console.warn("Custom protocol registration was not completed.", error);
+      if (agentDebugArtifactsEnabled()) console.warn("Custom protocol registration was not completed.", error);
     }
 
     createMainWindow();

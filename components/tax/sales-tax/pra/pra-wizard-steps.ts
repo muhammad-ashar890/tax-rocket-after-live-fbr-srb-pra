@@ -15,7 +15,7 @@ export const PRA_WIZARD_STEPS = [
   { id: "sales", label: "Sales invoices" },
   { id: "purchases", label: "Purchase invoices" },
   { id: "checks", label: "Check problems" },
-  { id: "bankEvidence", label: "Bank verification & evidence" },
+  { id: "bankEvidence", label: "Bank Intelligence" },
   { id: "figures", label: "Your figures" },
   { id: "returnReview", label: "Review return" },
   { id: "handoff", label: "PRA Connect" },

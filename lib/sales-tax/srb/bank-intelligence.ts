@@ -1,6 +1,6 @@
 import { classifySalesTaxBankRow, detectDirection } from "../bank-classify";
 import type { ExtractedBankTransaction } from "../bank-extract";
-import type { SrbPurchaseEntry } from "./types";
+import type { SrbPurchaseEntry, SrbSaleEntry } from "./types";
 
 /** Review-only categories, not SRB return fields or legal determinations. */
 export const SRB_BANK_CATEGORIES = {
@@ -31,7 +31,13 @@ export type SrbBankAllocation = {
   amountPaisa: number;
   createdAt: string;
 };
+export type ReceiptLink = {saleId:string; snapshot:string; amountPaisa:number};
+export function receiptLinks(row: SrbBankRow): ReceiptLink[] {
+  return row.receiptLinks ?? (row.receiptLink ? [row.receiptLink] : []);
+}
 export type SrbBankRow = {
+  receiptLinks?: ReceiptLink[];
+  receiptLink?: { saleId: string; snapshot: string; amountPaisa: number };
   id: string;
   date: string;
   description: string;
@@ -99,6 +105,10 @@ export function suggestSrbBankCategory(row: ExtractedBankTransaction): SrbBankCa
 }
 
 /** A link becomes stale if these invoice details change or the invoice is deleted. */
+export function srbSaleSnapshot(s: SrbSaleEntry): string {
+  return JSON.stringify([s.id,s.docType,s.docNo,s.docDate,s.buyerNtn,s.buyerName,s.valueExclTax,s.salesTax,s.stWithheld]);
+}
+
 export function srbPurchaseSnapshot(p: SrbPurchaseEntry): string {
   return JSON.stringify([p.id, p.docType, p.docNo, p.docDate, p.supplierNtn, p.supplierName, p.valueExclTax, p.salesTax, p.stWithheldAsAgent]);
 }

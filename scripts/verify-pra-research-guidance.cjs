@@ -13,7 +13,9 @@ loaded.filename = filename;
 loaded.paths = Module._nodeModulePaths(path.dirname(filename));
 loaded._compile(compiled, filename);
 const { PRA_RESEARCH_TOPICS: topics, praResearchPeriodNotice: notice } = loaded.exports;
-assert.deepEqual(topics.map((topic) => topic.id), ['classification', 'hospitality', 'input', 'withholding', 'collection', 'dates', 'nil-revision', 'eims']);
+assert.deepEqual(topics.map((topic) => topic.id), ['classification', 'hospitality', 'input', 'credit-timing', 'advertising-credit', 'withholding', 'collection', 'dates', 'nil-revision', 'eims']);
+assert.match(topics.find(t=>t.id==='credit-timing').reference,/audit confirmation/);
+assert.match(topics.find(t=>t.id==='advertising-credit').reference,/13\(2\)/);
 for (const topic of topics) {
   assert.ok(topic.title && topic.reference && topic.review && topic.source);
   if (topic.sourceUrl) assert.match(topic.sourceUrl, /^https:\/\/(?:e\.pra\.punjab\.gov\.pk|punjablaws\.punjab\.gov\.pk|punjabcode\.punjab\.gov\.pk)\//);

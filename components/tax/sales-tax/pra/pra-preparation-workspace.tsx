@@ -31,7 +31,7 @@ import {
   extractPraEvidenceFieldsAction,
   getPraPreparationDraftAction,
   getPraPreparationDraftsAction,
-  importPraBankStatementAction,
+  importPraBankStatementAction, suggestPraStatementWithAi,
   linkPraEvidenceToBankRowAction,
   savePraBankTransactionReviewAction,
   savePraPreparationDraftAction,
@@ -40,6 +40,7 @@ import {
 } from "@/app/actions/sales-tax-pra-preparation";
 import { Button } from "@/components/ui/button";
 import { PraManualWorkpapers } from "@/components/tax/sales-tax/pra/pra-manual-workpapers";
+import { PraBankHistory } from "@/components/tax/sales-tax/pra/pra-bank-history";
 import { PraScenarioTools } from "@/components/tax/sales-tax/pra/pra-scenario-tools";
 import { PraWorkpaperSummary } from "@/components/tax/sales-tax/pra/pra-workpaper-summary";
 import { PraManualHandoff } from "@/components/tax/sales-tax/pra/pra-manual-handoff";
@@ -51,6 +52,11 @@ import {
   PRA_BANK_REVIEW_CATEGORIES,
   type PraBankReviewCategory,
 } from "@/lib/sales-tax/pra/local-bank-csv";
+import { BankInvoiceOverview } from "../bank-invoice-overview";
+import { suggestSrbBankClassification } from "@/lib/sales-tax/srb/bank-intelligence";
+import { PraPaymentSplit } from "./pra-payment-split";
+import { checkPraBankRows, suggestPraBankReview, type PraBankInvoice } from "@/lib/sales-tax/pra/bank-review-suggestion";
+import { getPraBankInvoicesAction } from "@/app/actions/sales-tax-pra-calculation";
 import { PRA_PREPARATION_NOTICE } from "@/lib/sales-tax/pra/rollout";
 import type { PraEvidenceExtraction } from "@/lib/sales-tax/pra/evidence-extract";
 import type {
@@ -82,6 +88,7 @@ type WorkspaceBankRow = {
   debit: string;
   credit: string;
   category: PraBankReviewCategory;
+  allocationCount: number;
   reviewNote: string | null;
   reviewedAt: string | null;
   statementId: string;
@@ -145,10 +152,11 @@ function rowsFromStatements(
       debit: transaction.debitText ?? "",
       credit: transaction.creditText ?? "",
       category: validBankCategory(transaction.category),
+      allocationCount: transaction.allocationCount ?? 0,
       reviewNote: transaction.reviewNote,
       reviewedAt: transaction.reviewedAt,
       statementId: statement.id,
-      statementFileName: statement.fileName,
+      statementFileName: [statement.bankName,statement.accountLabel,statement.fileName].filter(Boolean).join(" / "),
       evidenceLinks: transaction.evidenceLinks ?? [],
     })),
   );
@@ -165,7 +173,7 @@ function setupFromDraft(draft: PraPreparationDraftDetails): PraSetup {
   };
 }
 
-export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraftId, embedded = false, onDirtyChange, onBusyChange, onEvidenceChange }: { todayIso: string; initialBusiness?: { businessName: string; registrationNo: string }; initialDraftId?: string; embedded?: boolean; onDirtyChange?: (dirty: boolean) => void; onBusyChange?: (busy: boolean) => void; onEvidenceChange?: (items: PraPreparationEvidenceInfo[]) => void }) {
+export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraftId, embedded = false, recordsOnly = false, onDirtyChange, onBusyChange, onEvidenceChange }: { todayIso: string; initialBusiness?: { businessName: string; registrationNo: string }; initialDraftId?: string; embedded?: boolean; recordsOnly?: boolean; onDirtyChange?: (dirty: boolean) => void; onBusyChange?: (busy: boolean) => void; onEvidenceChange?: (items: PraPreparationEvidenceInfo[]) => void }) {
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<PraPreparationDraftInfo[]>([]);
@@ -184,10 +192,26 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
   const [bankPage, setBankPage] = useState(0);
   const [bankWarnings, setBankWarnings] = useState<string[]>([]);
   const [bankError, setBankError] = useState<string | null>(null);
+  const [bankHistoryRevision, setBankHistoryRevision] = useState(0);
   const [evidenceError, setEvidenceError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [savingSetup, setSavingSetup] = useState(false);
+  const [aiHints,setAiHints]=useState<Record<string,{category:PraBankReviewCategory;reason:string;confidence:number}>>({});
+  const [aiBusy,setAiBusy]=useState(false);
+  async function reviewUnclearRows(statementId:string) {
+    if (!draftId || aiBusy || !window.confirm("Send up to 30 unclear transaction dates, descriptions and amounts to Gemini for category suggestions?")) return;
+    setAiBusy(true);
+    try {
+      const result=await suggestPraStatementWithAi(draftId,statementId);
+      if (result.success===false) {setBankError(result.error);return;}
+      setAiHints(old=>({...old,...Object.fromEntries(result.suggestions.map(r=>[r.id,r]))}));
+      setMessage(result.suggestions.length + " AI suggestions available for review.");
+    } catch {setBankError("Could not load suggestions.");} finally {setAiBusy(false);}
+  }
+  const statementPicker = useRef<HTMLInputElement>(null);
+  const [bankName,setBankName] = useState("");
+  const [accountLabel,setAccountLabel] = useState("");
   const [importingBank, setImportingBank] = useState(false);
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
   const [savingBankRowId, setSavingBankRowId] = useState<string | null>(null);
@@ -202,10 +226,51 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
     () => bankRows.filter((row) => row.category === "UNREVIEWED").length,
     [bankRows],
   );
-  const bankPageCount = Math.max(1, Math.ceil(bankRows.length / BANK_ROWS_PER_PAGE));
+  const [invoiceTab, setInvoiceTab] = useState(true);
+  const [bankFilter, setBankFilter] = useState("all");
+  const [bankSearch, setBankSearch] = useState("");
+  const [refreshInvoices, setRefreshInvoices] = useState(0);
+  const [invoiceView, setInvoiceView] = useState<{id: string; rows: PraBankInvoice[]; error?: string} | null>(null);
+  const hasRows = bankRows.length > 0;
+  useEffect(() => {
+    setBankFilter("all"); setBankSearch(""); setBankPage(0);
+  }, [draftId]);
+  useEffect(() => {
+    setInvoiceView(null);
+    if (!embedded || !draftId) return;
+    let active = true;
+    const refresh = () => setRefreshInvoices(n => n + 1);
+    window.addEventListener("focus", refresh);
+    void getPraBankInvoicesAction(draftId).then(response => {
+      if (!active) return;
+      setInvoiceView(response.success === false
+        ? { id: draftId, rows: [], error: response.error }
+        : { id: draftId, rows: response.invoices });
+    }).catch(() => {
+      if (active) setInvoiceView({ id: draftId, rows: [], error: "Could not check invoice references." });
+    });
+    return () => { active = false; window.removeEventListener("focus", refresh); };
+  }, [embedded, draftId, hasRows, refreshInvoices, bankHistoryRevision]);
+  const checks = useMemo(() => checkPraBankRows(bankRows, invoiceView?.id === draftId ? invoiceView.rows : []),
+    [bankRows, invoiceView, draftId]);
+  const filteredRows = useMemo(() => {
+    const query = bankSearch.trim().toLowerCase();
+    return bankRows.filter(row => {
+      const check = checks.get(row.id);
+      if (bankFilter === "pending" && row.category !== "UNREVIEWED") return false;
+      if (bankFilter === "linked" && !row.allocationCount) return false;
+      if (bankFilter === "repeat" && !check?.repeated) return false;
+      if (bankFilter === "amount" && !check?.invalid) return false;
+      if (bankFilter === "invoice" && !check?.candidates.length) return false;
+      return !query || [row.description, row.date, row.statementFileName, row.debit, row.credit]
+        .some(value => value.toLowerCase().includes(query));
+    });
+  }, [bankRows, bankFilter, bankSearch, checks]);
+  const bankPageCount = Math.max(1, Math.ceil(filteredRows.length / BANK_ROWS_PER_PAGE));
+  useEffect(() => { setBankPage(p => Math.min(p, bankPageCount - 1)); }, [bankPageCount]);
   const visibleBankRows = useMemo(
-    () => bankRows.slice(bankPage * BANK_ROWS_PER_PAGE, (bankPage + 1) * BANK_ROWS_PER_PAGE),
-    [bankPage, bankRows],
+    () => filteredRows.slice(bankPage * BANK_ROWS_PER_PAGE, (bankPage + 1) * BANK_ROWS_PER_PAGE),
+    [bankPage, filteredRows],
   );
   const reviewableSteps = ["Business & period", "Invoices & evidence", "Preparation summary"];
 
@@ -295,7 +360,7 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
       setEvidenceError(null);
       setSelectedEvidenceByRow({});
       setStep(0);
-      setMessage("Saved preparation draft opened. These records are not a tax return and are not filed.");
+      setMessage("Saved preparation draft opened. These records are not a tax return and are not filed from this app. Filing status at PRA is unknown.");
     } catch {
       setError("Could not open this saved preparation draft.");
     } finally {
@@ -435,8 +500,8 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
       setBankError("Save the business and period first; bank rows are stored under a preparation draft.");
       return;
     }
-    if (!file.name.toLowerCase().endsWith(".csv") || file.size > 2 * 1024 * 1024 || file.size === 0) {
-      setBankError("Choose a non-empty UTF-8 CSV up to 2 MiB. The CSV needs Date, Description and at least one Debit or Credit column.");
+    if (!(file.name.toLowerCase().endsWith(".csv") || file.name.toLowerCase().endsWith(".xlsx")) || file.size > 2 * 1024 * 1024 || file.size === 0) {
+      setBankError("Choose a non-empty UTF-8 CSV or standard XLSX up to 2 MiB. It needs Date, Description and at least one Debit or Credit column.");
       return;
     }
 
@@ -445,6 +510,7 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
       const formData = new FormData();
       formData.set("draftId", draftId);
       formData.set("file", file);
+      formData.set("bankName",bankName.trim()); formData.set("accountLabel",accountLabel.trim());
       const result = await importPraBankStatementAction(formData);
       if (result.success === false) {
         setBankError(result.error);
@@ -455,10 +521,11 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
       setBankRows((current) => [...current, ...rowsFromStatements([statement])]);
       setBankPage(0);
       setBankWarnings(result.warnings);
-      setMessage(`Saved ${statement.rowCount} source row(s) from ${statement.fileName}. The original CSV bytes were not retained; no totals or tax conclusions were calculated.`);
+      setBankHistoryRevision((value) => value + 1);
+      setMessage(`Saved ${statement.rowCount} source row(s) from ${statement.fileName}. The original file bytes were not retained; no totals or tax conclusions were calculated.`);
       await refreshDrafts();
     } catch {
-      setBankError("Could not import this CSV. Check its columns and try again.");
+      setBankError("Could not import this statement. Check its columns and try again.");
     } finally {
       setImportingBank(false);
     }
@@ -482,6 +549,7 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
           ? { ...item, category, reviewedAt: category === "UNREVIEWED" ? null : new Date().toISOString() }
           : item));
         setMessage("Manual bank-row label saved. It does not determine taxable turnover, payment compliance or tax credit.");
+        setBankHistoryRevision((value) => value + 1);
         void refreshDrafts();
       }
     } catch {
@@ -515,6 +583,7 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
           ? { ...item, evidenceLinks: [...item.evidenceLinks, link] }
           : item));
         setMessage("Evidence linked as a user-created reference only; this is not an invoice match or proof of payment.");
+        setBankHistoryRevision((value) => value + 1);
         void refreshDrafts();
       }
     } catch {
@@ -537,6 +606,7 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
         setBankRows((current) => current.map((row) => row.id === rowId
           ? { ...row, evidenceLinks: row.evidenceLinks.filter((link) => link.id !== linkId) }
           : row));
+        setBankHistoryRevision((value) => value + 1);
         void refreshDrafts();
       }
     } catch {
@@ -573,7 +643,7 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
 
   async function deleteStatement(statement: PraPreparationBankStatementInfo) {
     if (!draftId || deletingId) return;
-    if (!window.confirm(`Remove ${statement.fileName} and its saved bank rows and labels? Encrypted evidence files remain in this draft but their links to these rows will be removed.`)) return;
+    if (!window.confirm(`Remove ${statement.fileName} and its saved bank rows, labels and payment allocations? Encrypted evidence files remain in this draft but their links to these rows will be removed.`)) return;
     setDeletingId(statement.id);
     setBankError(null);
     try {
@@ -584,6 +654,7 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
         setStatements((current) => current.filter((item) => item.id !== statement.id));
         setBankRows((current) => current.filter((row) => row.statementId !== statement.id));
         setMessage("Statement and its bank rows removed from this draft.");
+        setBankHistoryRevision((value) => value + 1);
         void refreshDrafts();
       }
     } catch {
@@ -618,15 +689,129 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
     setMessage("Preparation workspace cleared. No PRA return was filed or changed.");
   }
 
-  const embeddedBusy = embeddedWorkpaperBusy || Boolean(uploadingEvidence || importingBank || savingBankRowId || linkingBankRowId || deletingId || extractingEvidenceId || openingDraftId);
-  useEffect(() => { if (embedded) onDirtyChange?.(embeddedWorkpaperDirty); }, [embedded, embeddedWorkpaperDirty, onDirtyChange]);
+  const [split, setSplit] = useState<WorkspaceBankRow | null>(null);
+  const [splitDirty, setSplitDirty] = useState(false);
+  const [splitBusy, setSplitBusy] = useState(false);
+  const embeddedBusy = aiBusy || splitBusy || embeddedWorkpaperBusy || Boolean(uploadingEvidence || importingBank || savingBankRowId || linkingBankRowId || deletingId || extractingEvidenceId || openingDraftId);
+  useEffect(() => { if (embedded) onDirtyChange?.(embeddedWorkpaperDirty || splitDirty); }, [embedded, splitDirty, embeddedWorkpaperDirty, onDirtyChange]);
   useEffect(() => { if (embedded) onBusyChange?.(embeddedBusy); }, [embedded, embeddedBusy, onBusyChange]);
   useEffect(() => { if (embedded) onEvidenceChange?.(evidence); }, [embedded, evidence, onEvidenceChange]);
+  const bankPanel = (
+                <div role="region" aria-label="Bank Intelligence" className="rounded-xl border bg-white p-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="flex items-start gap-3 sm:col-span-2"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-900"><FileSpreadsheet className="h-4 w-4" aria-hidden="true" /></span><div><h3 className="font-semibold">Bank statement</h3><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Choose a CSV or XLSX statement, then review its transactions and match invoice payments.</p><details className="mt-2 text-xs"><summary className="cursor-pointer font-medium">Import details and how suggestions work</summary><p className="mt-1 text-xs text-muted-foreground">Original file bytes are discarded after import; text values and your labels are saved. For XLSX, only the first worksheet and formatted cell text are read; formulas are not accepted. Check dates and amounts against the original. Each new row starts unreviewed. Suggested labels are not saved unless you choose them. They do not verify payments or determine tax.</p></details></div></div>
+                    <details className="sm:col-span-2"><summary className="cursor-pointer text-xs font-medium">Account details (optional)</summary><div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <label className="text-xs">Bank name<input className="mt-1 block w-full rounded border px-2 py-2" maxLength={80} value={bankName} onChange={e=>setBankName(e.target.value)} /></label>
+                    <label className="text-xs">Account label<input className="mt-1 block w-full rounded border px-2 py-2" maxLength={80} placeholder="e.g. Business current" value={accountLabel} onChange={e=>setAccountLabel(e.target.value)} /></label>
+                    </div></details>
+                    <button type="button" disabled={!draftId || importingBank} onClick={() => {
+                      setBankError(""); statementPicker.current?.click();
+                    }} className="inline-flex w-fit items-center gap-2 rounded-lg bg-emerald-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 sm:col-span-2">
+                      <Upload className="h-4 w-4" aria-hidden="true" />{importingBank ? "Importing..." : "Import statement"}
+                    </button>
+                    <input ref={statementPicker} aria-label="Statement file" type="file" hidden accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={event => void handleBankCsv(event)} />
+                  </div>
+                  {statements.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{statements.length} imported statement(s) · {bankRows.length} saved row(s) · {unreviewedCount} need review.</p>}
+                  {bankError && <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">{bankError}</p>}
+                  {bankWarnings.length > 0 && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"><p className="font-semibold">Check the imported statement rows</p><ul className="mt-1 list-disc pl-5">{bankWarnings.slice(0, 8).map((warning) => <li key={warning}>{warning}</li>)}</ul>{bankWarnings.length > 8 && <p className="mt-1">And {bankWarnings.length - 8} more warning(s).</p>}</div>}
+
+                  {statements.length > 0 && <div className="mt-4 space-y-2"><h4 className="text-sm font-semibold">Imported statements ({statements.length})</h4>{statements.map((statement) => <div key={statement.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"><div className="min-w-0"><p className="truncate font-medium">{statement.fileName}</p><p className="text-xs text-muted-foreground">{[statement.bankName,statement.accountLabel].filter(Boolean).join(" / ")} {statement.rowCount} stored row(s) · imported {new Date(statement.createdAt).toLocaleString()}</p></div><button type="button" className="text-xs underline" disabled={aiBusy} onClick={()=>void reviewUnclearRows(statement.id)}>Review unclear rows with Gemini</button><Button type="button" size="sm" variant="outline" className="gap-1.5 text-red-700" disabled={Boolean(deletingId)} onClick={() => void deleteStatement(statement)}>{deletingId === statement.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}Remove</Button></div>)}</div>}
+
+                  {embedded && <BankInvoiceOverview invoices={invoiceView?.id === draftId ? invoiceView.rows : []} rows={bankRows} reviewed={bankRows.length - unreviewedCount} invoiceTab={invoiceTab} onTab={setInvoiceTab} message={invoiceView?.id === draftId ? invoiceView.error : "Loading invoices..."} onRow={row => {
+                    setBankFilter("all"); setBankSearch(""); setBankPage(Math.floor(bankRows.findIndex(r => r.id === row.id) / BANK_ROWS_PER_PAGE)); setInvoiceTab(false);
+                    requestAnimationFrame(() => document.getElementById("pra-row-" + row.id)?.focus());
+                  }} />}
+                  {(!embedded || !invoiceTab) && bankRows.length > 0 && (
+                    <div className="mt-4 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input type="search" aria-label="Search bank rows" placeholder="Search description, date, amount or file"
+                          className="min-w-0 flex-1 basis-64 rounded-lg border bg-background px-3 py-2 text-sm"
+                          value={bankSearch} onChange={e => { setBankSearch(e.target.value); setBankPage(0); }} />
+                        <select className="rounded-lg border bg-background p-2 text-sm" aria-label="Filter bank rows"
+                          value={bankFilter} onChange={e => { setBankFilter(e.target.value); setBankPage(0); }}>
+                          <option value="all">All transactions</option>
+                          <option value="pending">Needs review ({unreviewedCount})</option>
+                          {embedded && <option value="linked">Linked payments</option>}
+                          <option value="repeat">Possible duplicates</option>
+                          <option value="amount">Check amounts</option>
+                          {embedded && <option value="invoice">Invoice candidates</option>}
+                        </select>
+                        <span role="status" className="text-xs">{filteredRows.length} of {bankRows.length} rows</span>
+                      </div>
+                      {embedded && <div className="text-xs text-muted-foreground">
+                        {invoiceView?.error ?? (!invoiceView ? "Checking saved invoices..." :
+                          "Invoice hints use this month's saved invoice numbers, direction and exact totals. No payment is allocated.")}
+                        <button type="button" className="ml-2 underline" onClick={() => setRefreshInvoices(n => n + 1)}>Refresh invoices</button>
+                      </div>}
+                      {!filteredRows.length && <button type="button" className="text-sm underline" onClick={() => { setBankFilter("all"); setBankSearch(""); setBankPage(0); }}>No matching rows. Clear filters</button>}
+                      <p className="text-xs text-muted-foreground sm:hidden">Swipe sideways to see all transaction details.</p>
+                      <div className="overflow-x-auto rounded-lg border" role="region" aria-label="Bank transaction review table" tabIndex={0}>
+                      <table className="min-w-[1120px] w-full text-left text-sm">
+                        <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="min-w-[150px] px-3 py-2.5 font-semibold">Statement</th><th className="px-3 py-2.5 font-semibold">Date</th><th className="px-3 py-2.5 font-semibold">Description</th><th className="px-3 py-2.5 text-right font-semibold">Debit · raw</th><th className="px-3 py-2.5 text-right font-semibold">Credit · raw</th><th className="min-w-[220px] px-3 py-2.5 font-semibold">Your review label</th><th className="min-w-[240px] px-3 py-2.5 font-semibold">Related evidence</th></tr></thead>
+                        <tbody className="divide-y">
+                          {visibleBankRows.map((row) => { const suggestion = row.category === "UNREVIEWED" ? suggestPraBankReview(row) ?? aiHints[row.id] : null;
+                            const scored = suggestion && suggestSrbBankClassification({date:row.date,description:row.description,debit:Number(row.debit.replaceAll(",","")) || null,credit:Number(row.credit.replaceAll(",","")) || null,balance:null,counterpartyName:null,counterpartyRegNo:null,referenceNo:null});
+                            const expected = suggestion?.category === "OWN_TRANSFER" ? "INTERNAL_TRANSFER" : suggestion?.category === "REFUND" ? "REFUND_REVERSAL" : suggestion?.category;
+                            return (
+                            <tr key={row.id} id={"pra-row-" + row.id} tabIndex={-1} className="align-top focus:bg-muted">
+                              <td className="max-w-[180px] truncate px-3 py-2.5 text-xs" title={row.statementFileName}>{row.statementFileName}</td>
+                              <td className="whitespace-nowrap px-3 py-2.5 text-xs">{row.date || <span className="text-amber-800">Missing</span>}</td>
+                              <td className="max-w-[260px] break-words px-3 py-2.5 text-xs">{row.description}
+                                {checks.get(row.id)?.repeated && <p className="mt-1 font-medium text-amber-800">Possible duplicate. Compare statement rows.</p>}
+                                {checks.get(row.id)?.invalid && <p className="mt-1 font-medium text-amber-800">Check the source amount and debit or credit column.</p>}
+                                {checks.get(row.id)?.candidates.map((invoice, i, list) => i < 3 &&
+                                  <p key={i} className="mt-1 font-medium text-emerald-800">
+                                    {list.length > 1 ? "Ambiguous reference" : "Possible invoice"} {invoice.number} - {invoice.party} {invoice.date}
+                                    {i === 2 && list.length > 3 && " (more candidates)"}
+                                  </p>)}
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs">{row.debit || "—"}</td>
+                              <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs">{row.credit || "—"}</td>
+                              <td className="px-3 py-2">
+                                <select className="h-9 w-full rounded-md border bg-background px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring" value={row.category} disabled={savingBankRowId === row.id || Boolean(savingBankRowId)} onChange={(event) => void saveBankCategory(row, event.target.value as PraBankReviewCategory)} aria-label={`Review label for ${row.description}`}>
+                                  {PRA_BANK_REVIEW_CATEGORIES.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}
+                                </select>
+                                <p className="mt-1 text-[11px] text-muted-foreground">{row.category === "UNREVIEWED" ? "Needs review" : "User label saved"}</p>
+                                {embedded && ["SUPPLIER_PAYMENT","CUSTOMER_RECEIPT"].includes(row.category) && <button type="button" disabled={embeddedBusy} className="mt-2 text-xs font-medium text-emerald-800 underline" onClick={() => setSplit(row)}>{row.allocationCount ? "Edit split (" + row.allocationCount + " linked)" : "Match or split payment"}</button>}
+                                {suggestion && <div className="mt-2 space-y-1 text-[11px] text-muted-foreground"><p>Suggested: {PRA_BANK_REVIEW_CATEGORIES.find((item) => item.value === suggestion.category)?.label}. {suggestion.reason} {aiHints[row.id] && <span>Gemini confidence {Math.round(aiHints[row.id].confidence*100)}%. </span>}{!aiHints[row.id] && scored && scored.category === expected && <span>Rule confidence {Math.round(scored.confidence*100)}%. </span>}Check the source; this is not verified.</p><Button type="button" size="sm" variant="outline" disabled={Boolean(savingBankRowId)} onClick={() => void saveBankCategory(row, suggestion.category)}>Use suggestion</Button></div>}
+                              </td>
+                              <td className="px-3 py-2">
+                                <div className="space-y-1.5">
+                                  {row.evidenceLinks.map((link) => <div key={link.id} className="flex items-center justify-between gap-1 rounded border bg-muted/20 px-2 py-1 text-[11px]"><a href={link.evidence.downloadUrl} className="min-w-0 truncate underline" download title={link.evidence.fileName}>{link.evidence.fileName}</a><button type="button" className="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted" disabled={linkingBankRowId === row.id} aria-label={`Unlink ${link.evidence.fileName}`} onClick={() => void unlinkEvidence(row.id, link.id)}><X className="h-3 w-3" aria-hidden="true" /></button></div>)}
+                                  {evidence.length > 0 && <select className="h-8 w-full rounded-md border bg-background px-2 text-xs" value={selectedEvidenceByRow[row.id] ?? ""} disabled={linkingBankRowId === row.id || Boolean(linkingBankRowId)} aria-label={`Link supporting evidence to ${row.description}`} onChange={(event) => { const evidenceId = event.target.value; setSelectedEvidenceByRow((current) => ({ ...current, [row.id]: evidenceId })); if (evidenceId) void linkEvidence(row, evidenceId); }}><option value="">Link related evidence…</option>{evidence.filter((item) => !row.evidenceLinks.some((link) => link.evidence.id === item.id)).map((item) => <option key={item.id} value={item.id}>{item.fileName}</option>)}</select>}
+                                  {evidence.length === 0 && <span className="text-[11px] text-muted-foreground">No evidence saved</span>}
+                                </div>
+                              </td>
+                            </tr>
+                          ); })}
+                        </tbody>
+                      </table>
+                      {bankPageCount > 1 && <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/30 px-3 py-2"><p className="text-xs text-muted-foreground">Rows {bankPage * BANK_ROWS_PER_PAGE + 1}–{Math.min((bankPage + 1) * BANK_ROWS_PER_PAGE, filteredRows.length)} of {filteredRows.length}</p><div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={bankPage === 0} onClick={() => setBankPage((page) => Math.max(0, page - 1))}>Previous</Button><Button type="button" size="sm" variant="outline" disabled={bankPage + 1 >= bankPageCount} onClick={() => setBankPage((page) => Math.min(bankPageCount - 1, page + 1))}>Next</Button></div></div>}
+                      </div>
+                    </div>
+                  )}
+                  {bankRows.length > 0 && <p className="mt-2 text-xs text-muted-foreground">Debit/credit strings are shown as provided. Review hints compare amounts without changing source data or determining taxable turnover or eligibility.</p>}
+                  {bankRows.length === 0 && statements.length === 0 && <p className="mt-3 rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">Import a statement to find matching invoice payments.</p>}
+                  {!embedded && draftId && <div className="mt-4"><PraBankHistory key={draftId} draftId={draftId} revision={bankHistoryRevision} /></div>}
+                </div>
+
+  );
   const evidencePanel = (
-              <section className="mt-6 space-y-6" aria-labelledby="pra-evidence-heading">
+              <section className="mt-6 space-y-6" aria-label={embedded && !recordsOnly ? "Bank review" : "Supporting records"}>
+                {embedded && !recordsOnly && bankPanel}
+                {embedded && draftId && split && <PraPaymentSplit evidence={evidence} draftId={draftId} row={split} dirty={setSplitDirty} busy={setSplitBusy}
+                  close={(note, count) => {
+                    if (count !== undefined) setBankHistoryRevision(n => n + 1);
+                    if (count !== undefined) setBankRows(rows => rows.map(row => row.id === split.id ? {...row, allocationCount: count} : row));
+                    setSplit(null);
+                    if (note) setMessage(note);
+                  }} />}
+                {(!embedded || recordsOnly) && <details open={!embedded} className="rounded-xl border bg-card p-4">
+                <summary className="cursor-pointer text-sm font-semibold">Supporting documents and other records</summary>
+                <div className="mt-4 space-y-6">
                 <div>
                   <div className="flex items-center gap-2"><FileText className="h-5 w-5 text-emerald-800" aria-hidden="true" /><h2 id="pra-evidence-heading" className="text-lg font-semibold">Invoices, annexures and evidence</h2></div>
-                  <p className="mt-1 text-sm text-muted-foreground">Supporting evidence is encrypted before database storage. Bank CSV bytes are parsed server-side and discarded; only raw source cells and manual review labels persist.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Supporting evidence is encrypted before database storage. Bank statement bytes are parsed server-side and discarded; extracted text and manual review labels persist.</p>
                 </div>
 
                 <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">
@@ -690,56 +875,9 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
                   </div>
                 )}
 
-                <div className="rounded-xl border bg-white p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="flex items-start gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-900"><FileSpreadsheet className="h-4 w-4" aria-hidden="true" /></span><div><h3 className="font-semibold">Bank statement CSV</h3><p className="mt-1 max-w-2xl text-sm text-muted-foreground">The server reads a UTF-8 CSV, stores the source cells and review labels, and discards the original file bytes. Each row starts unreviewed; the values are never summed.</p></div></div>
-                    <label className={`inline-flex shrink-0 items-center gap-2 rounded-lg bg-emerald-900 px-3.5 py-2.5 text-sm font-semibold text-white ${importingBank ? "cursor-wait opacity-60" : "cursor-pointer hover:bg-emerald-800"}`}>
-                      {importingBank ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Upload className="h-4 w-4" aria-hidden="true" />}
-                      Import CSV
-                      <input type="file" className="sr-only" accept=".csv,text/csv" disabled={!draftId || importingBank} onChange={(event) => void handleBankCsv(event)} />
-                    </label>
-                  </div>
-                  {bankError && <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">{bankError}</p>}
-                  {bankWarnings.length > 0 && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"><p className="font-semibold">Check the imported statement rows</p><ul className="mt-1 list-disc pl-5">{bankWarnings.slice(0, 8).map((warning) => <li key={warning}>{warning}</li>)}</ul>{bankWarnings.length > 8 && <p className="mt-1">And {bankWarnings.length - 8} more warning(s).</p>}</div>}
-
-                  {statements.length > 0 && <div className="mt-4 space-y-2"><h4 className="text-sm font-semibold">Imported statements ({statements.length})</h4>{statements.map((statement) => <div key={statement.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"><div className="min-w-0"><p className="truncate font-medium">{statement.fileName}</p><p className="text-xs text-muted-foreground">{statement.rowCount} stored row(s) · imported {new Date(statement.createdAt).toLocaleString()}</p></div><Button type="button" size="sm" variant="outline" className="gap-1.5 text-red-700" disabled={Boolean(deletingId)} onClick={() => void deleteStatement(statement)}>{deletingId === statement.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}Remove</Button></div>)}</div>}
-
-                  {bankRows.length > 0 && (
-                    <div className="mt-4 overflow-x-auto rounded-lg border">
-                      <table className="min-w-[1120px] w-full text-left text-sm">
-                        <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="min-w-[150px] px-3 py-2.5 font-semibold">Statement</th><th className="px-3 py-2.5 font-semibold">Date</th><th className="px-3 py-2.5 font-semibold">Description</th><th className="px-3 py-2.5 text-right font-semibold">Debit · raw</th><th className="px-3 py-2.5 text-right font-semibold">Credit · raw</th><th className="min-w-[220px] px-3 py-2.5 font-semibold">Your review label</th><th className="min-w-[240px] px-3 py-2.5 font-semibold">Related evidence</th></tr></thead>
-                        <tbody className="divide-y">
-                          {visibleBankRows.map((row) => (
-                            <tr key={row.id} className="align-top">
-                              <td className="max-w-[180px] truncate px-3 py-2.5 text-xs" title={row.statementFileName}>{row.statementFileName}</td>
-                              <td className="whitespace-nowrap px-3 py-2.5 text-xs">{row.date || <span className="text-amber-800">Missing</span>}</td>
-                              <td className="max-w-[260px] px-3 py-2.5 text-xs">{row.description}</td>
-                              <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs">{row.debit || "—"}</td>
-                              <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs">{row.credit || "—"}</td>
-                              <td className="px-3 py-2">
-                                <select className="h-9 w-full rounded-md border bg-background px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring" value={row.category} disabled={savingBankRowId === row.id || Boolean(savingBankRowId)} onChange={(event) => void saveBankCategory(row, event.target.value as PraBankReviewCategory)} aria-label={`Review label for ${row.description}`}>
-                                  {PRA_BANK_REVIEW_CATEGORIES.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}
-                                </select>
-                                <p className="mt-1 text-[11px] text-muted-foreground">{row.category === "UNREVIEWED" ? "Needs manual review" : "User label saved"}</p>
-                              </td>
-                              <td className="px-3 py-2">
-                                <div className="space-y-1.5">
-                                  {row.evidenceLinks.map((link) => <div key={link.id} className="flex items-center justify-between gap-1 rounded border bg-muted/20 px-2 py-1 text-[11px]"><a href={link.evidence.downloadUrl} className="min-w-0 truncate underline" download title={link.evidence.fileName}>{link.evidence.fileName}</a><button type="button" className="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted" disabled={linkingBankRowId === row.id} aria-label={`Unlink ${link.evidence.fileName}`} onClick={() => void unlinkEvidence(row.id, link.id)}><X className="h-3 w-3" aria-hidden="true" /></button></div>)}
-                                  {evidence.length > 0 && <select className="h-8 w-full rounded-md border bg-background px-2 text-xs" value={selectedEvidenceByRow[row.id] ?? ""} disabled={linkingBankRowId === row.id || Boolean(linkingBankRowId)} aria-label={`Link supporting evidence to ${row.description}`} onChange={(event) => { const evidenceId = event.target.value; setSelectedEvidenceByRow((current) => ({ ...current, [row.id]: evidenceId })); if (evidenceId) void linkEvidence(row, evidenceId); }}><option value="">Link related evidence…</option>{evidence.filter((item) => !row.evidenceLinks.some((link) => link.evidence.id === item.id)).map((item) => <option key={item.id} value={item.id}>{item.fileName}</option>)}</select>}
-                                  {evidence.length === 0 && <span className="text-[11px] text-muted-foreground">No evidence saved</span>}
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      {bankPageCount > 1 && <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/30 px-3 py-2"><p className="text-xs text-muted-foreground">Rows {bankPage * BANK_ROWS_PER_PAGE + 1}–{Math.min((bankPage + 1) * BANK_ROWS_PER_PAGE, bankRows.length)} of {bankRows.length}</p><div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={bankPage === 0} onClick={() => setBankPage((page) => Math.max(0, page - 1))}>Previous</Button><Button type="button" size="sm" variant="outline" disabled={bankPage + 1 >= bankPageCount} onClick={() => setBankPage((page) => Math.min(bankPageCount - 1, page + 1))}>Next</Button></div></div>}
-                    </div>
-                  )}
-                  {bankRows.length > 0 && <p className="mt-2 text-xs text-muted-foreground">Debit/credit strings are shown as provided. This workbench does not parse them into numeric amounts, sum turnover, verify transfers or determine whether a payment qualifies under any sales-tax rule.</p>}
-                  {bankRows.length === 0 && statements.length === 0 && <p className="mt-3 rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">No bank statement CSV has been imported into this draft.</p>}
                 </div>
-
+                </details>}
+                {!embedded && bankPanel}
                 {!embedded && <div className="flex flex-wrap justify-between gap-2 border-t pt-4"><Button type="button" variant="outline" className="gap-2" onClick={() => goToStep(0)}><ArrowLeft className="h-4 w-4" aria-hidden="true" />Back to setup</Button><Button type="button" className="gap-2" onClick={() => goToStep(2)}>Review preparation <ArrowRight className="h-4 w-4" aria-hidden="true" /></Button></div>}
               </section>
   );
@@ -764,7 +902,7 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold text-foreground">PRA preparation workspace</h1>
-                <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">Preparation only · Not filed</span>
+                <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">Preparation only · PRA status unknown</span>
               </div>
               <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Save business details, supporting evidence and user-reviewed bank rows while PRA-specific rules remain pending verification.</p>
             </div>
@@ -946,7 +1084,7 @@ export function PraPreparationWorkspace({ todayIso, initialBusiness, initialDraf
               <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Workspace status</p><p className="mt-2 inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-950"><span className="h-2 w-2 rounded-full bg-amber-500" />Preparation preview</p></div>
               <div className="rounded-xl border bg-white p-4"><p className="text-sm font-semibold">Rules not activated</p><ul className="mt-3 space-y-2 text-xs leading-5 text-muted-foreground"><StatusLine text="No service-code/rate mapping" /><StatusLine text="No validated due date or return liability calculation" /><StatusLine text="No input-credit or withholding decision" /><StatusLine text="No eIMS/POS applicability decision" /><StatusLine text="No PRA submission or payment" /></ul></div>
               <div className="rounded-xl border bg-white p-4"><p className="text-sm font-semibold">Current step</p><p className="mt-1 text-sm text-muted-foreground">{currentStepLabel}</p><div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Preparation workflow progress" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step + 1}><div className="h-full rounded-full bg-emerald-800 transition-all" style={{ width: `${((step + 1) / 3) * 100}%` }} /></div><p className="mt-2 text-xs text-muted-foreground">Step {step + 1} of 3 · Not a return status</p></div>
-              <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-xs leading-5 text-sky-950"><p className="font-semibold">Storage & reconciliation boundary</p><p className="mt-1">Profile, statement source cells, review labels and evidence links are saved under your account. Evidence files are encrypted at rest; raw bank CSV bytes are discarded. Manual links are not a legal or amount match.</p></div>
+              <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-xs leading-5 text-sky-950"><p className="font-semibold">Storage & reconciliation boundary</p><p className="mt-1">Profile, statement source cells, review labels and evidence links are saved under your account. Evidence files are encrypted at rest; original bank statement bytes are discarded. Manual links are not a legal or amount match.</p></div>
               {savingBankRowId && <p className="inline-flex items-center gap-2 text-xs text-muted-foreground"><LoaderCircle className="h-3.5 w-3.5 animate-spin" />Saving bank review</p>}
             </div>
           </aside>

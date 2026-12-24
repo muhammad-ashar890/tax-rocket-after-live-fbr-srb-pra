@@ -328,9 +328,23 @@ export async function POST(
       updateData.pauseMessage = null;
     }
 
+    // Hostinger independently enforces the same opt-in as the desktop agent.
+    // Functional result fields remain available even when diagnostics are off.
+    const agentDiagnosticsEnabled = process.env.TAXROCKET_AGENT_DEBUG_ARTIFACTS === "1";
     if (result) {
-      updateData.resultJson =
-        typeof result === "string" ? result : JSON.stringify(result);
+      let safeResult = result;
+      if (!agentDiagnosticsEnabled) {
+        if (typeof safeResult === "string") {
+          try { safeResult = JSON.parse(safeResult); } catch { /* Preserve functional text results. */ }
+        }
+        if (safeResult && typeof safeResult === "object" && !Array.isArray(safeResult)) {
+          safeResult = { ...safeResult };
+          delete safeResult.captures;
+          delete safeResult.domEvidence;
+        }
+      }
+      if (safeResult !== null) updateData.resultJson =
+        typeof safeResult === "string" ? safeResult : JSON.stringify(safeResult);
     }
 
     const reportedError = errorMessage ?? error;
@@ -341,7 +355,7 @@ export async function POST(
           : JSON.stringify(reportedError);
     }
 
-    if (screenshots) {
+    if (agentDiagnosticsEnabled && screenshots) {
       updateData.screenshotsJson =
         typeof screenshots === "string"
           ? screenshots
@@ -349,7 +363,7 @@ export async function POST(
     }
 
     const reportedLogs = executionLog ?? logs;
-    if (reportedLogs) {
+    if (agentDiagnosticsEnabled && reportedLogs) {
       updateData.logsJson =
         typeof reportedLogs === "string"
           ? reportedLogs

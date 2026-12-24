@@ -35,9 +35,10 @@ const email = `pra-flag-off-${randomUUID()}@example.test`;
     await page.getByRole('button', { name: 'Review preparation' }).click();
     assert.equal(await page.locator('section[aria-labelledby="pra-scenario-heading"]').count(), 1, 'scenario panel must be present without a feature flag');
     await page.getByRole('heading', { name: 'PRA research: review before filing' }).waitFor();
-    await page.getByRole('button', { name: 'Mark local checklist reviewed' }).click();
-    await page.getByText('Local preparation checklist marked reviewed.', { exact: false }).first().waitFor();
-    console.log('PRA browser smoke passed: draft, CSV, research and review; panels available without feature flags.');
+    assert.equal(await page.getByRole('button', { name: 'Mark local checklist reviewed' }).isDisabled(), true);
+    await page.getByText('Local checklist marking is temporarily unavailable', { exact: false }).waitFor();
+    assert.equal((await prisma.praPreparationDraft.findFirstOrThrow({where:{userId:user.id}})).reviewedAt,null);
+    console.log('PRA browser smoke passed: draft, CSV, research and disabled legacy review; panels available without feature flags.');
     await context.close();
   } finally {
     if (browser) await browser.close();

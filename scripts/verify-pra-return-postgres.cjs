@@ -29,6 +29,9 @@ Module._load = function(req,...args){
  return oldLoad.call(this,req,...args);
 };
 const {startPraReturnAction,getPraReturnAction} = require('../app/actions/sales-tax-pra-return.ts');
+const {getPraConnectReadinessAction} = require('../app/actions/sales-tax-pra-connect-readiness.ts');
+const {preparePraConnectSourceAction} = require('../app/actions/sales-tax-pra-connect-packet.ts');
+const {getPraReviewSnapshotAction} = require('../app/actions/sales-tax-pra-review-snapshot.ts');
 const {savePraPreparationDraftAction,deletePraPreparationDraftAction,uploadPraPreparationEvidenceAction} = require('../app/actions/sales-tax-pra-preparation.ts');
 const {GET: downloadEvidence} = require('../app/api/pra-preparation/evidence/[id]/route.ts');
 const {saveSalesTaxProfileAction,deleteSalesTaxBusinessAction,deleteSalesTaxMonthAction} = require('../app/actions/sales-tax.ts');
@@ -58,6 +61,7 @@ const {createPraCapitalPlanAction} = require('../app/actions/sales-tax-pra-capit
   assert.equal((await prisma.praPreparationWorkpaper.findUnique({where:{id:workpaper.id}})).revision,2);
   assert.equal((await prisma.praPreparationDraft.findUnique({where:{id:legacy.id}})).reviewedAt.toISOString(),'2024-03-05T00:00:00.000Z');
   assert.equal((await getPraReturnAction(linked.filingId)).success,true);
+
   const downloaded=await downloadEvidence(new Request('http://localhost/'),{params:{id:upload.evidence.id}});
   assert.equal(downloaded.status,200); assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()),syntheticPdf);
   const rename=await savePraPreparationDraftAction({draftId:legacy.id,businessName:'Legacy',registrationNo:'12345678',periodStart:'2024-02-01',periodEnd:'2024-03-01'});
@@ -68,6 +72,33 @@ const {createPraCapitalPlanAction} = require('../app/actions/sales-tax-pra-capit
   const results=await Promise.all(Array.from({length:4},()=>startPraReturnAction({businessId:business.id,year:2024,month:3})));
   for(const r of results) assert.equal(r.success,true,JSON.stringify(r));
   assert.equal(new Set(results.map(r=>r.filingId)).size,1); assert.equal(new Set(results.map(r=>r.draftId)).size,1);
+  const localContext=await getPraConnectReadinessAction(results[0].draftId);
+  assert.equal(localContext.success,true,JSON.stringify(localContext)); assert.equal(localContext.localContext,'matched');
+  assert.deepEqual(Object.keys(localContext).sort(),['localContext','localSnapshotMarkedAt','source','success']);
+  assert.deepEqual(localContext.source,{status:'checked',invoiceCount:0,incompleteAmounts:0,duplicateNumbers:0});
+  // Real isolated database path: the source action locks and re-reads the
+  // owner-scoped snapshot; a stale token or different owner yields no packet.
+  const sourceSnapshot=await getPraReviewSnapshotAction(results[0].draftId);
+  assert.equal(sourceSnapshot.success,true,JSON.stringify(sourceSnapshot));
+  const initialSource=await preparePraConnectSourceAction(results[0].draftId,sourceSnapshot.token);
+  assert.equal(initialSource.success,true,JSON.stringify(initialSource));
+  assert.equal(initialSource.portalConnected,false);assert.equal(initialSource.launchAuthorized,false);
+  assert.equal(initialSource.packet.invoices.length,0);
+  await prisma.praPreparationWorkpaper.create({data:{draftId:results[0].draftId,kind:'INVOICE',schemaVersion:3,revision:1,data:{direction:'SALES',number:'SYN-1',date:'2024-03-05',value:'100',tax:'16',total:'116'}}});
+  const staleSource=await preparePraConnectSourceAction(results[0].draftId,sourceSnapshot.token);
+  assert.equal(staleSource.success,false);assert.match(staleSource.error,/changed/);assert.equal('packet' in staleSource,false);
+  const updatedSnapshot=await getPraReviewSnapshotAction(results[0].draftId);
+  const updatedSource=await preparePraConnectSourceAction(results[0].draftId,updatedSnapshot.token);
+  assert.equal(updatedSource.success,true,JSON.stringify(updatedSource));assert.equal(updatedSource.packet.invoices[0].number,'SYN-1');
+  email=b.email;const wrongOwner=await preparePraConnectSourceAction(results[0].draftId,updatedSnapshot.token);assert.equal(wrongOwner.success,false);assert.equal('packet' in wrongOwner,false);email=a.email;
+  await prisma.salesTaxFiling.update({where:{id:results[0].filingId},data:{status:'FILED'}});
+  const filedSource=await preparePraConnectSourceAction(results[0].draftId,updatedSnapshot.token);assert.equal(filedSource.success,false);assert.equal('packet' in filedSource,false);
+  assert.equal((await getPraConnectReadinessAction(results[0].draftId)).localContext,'needs-review');
+  await prisma.salesTaxFiling.update({where:{id:results[0].filingId},data:{status:'DRAFT',periodMonth:4}});
+  assert.equal((await getPraConnectReadinessAction(results[0].draftId)).localContext,'needs-review');
+  await prisma.salesTaxFiling.update({where:{id:results[0].filingId},data:{periodMonth:3}});
+  email=b.email;assert.equal((await getPraConnectReadinessAction(results[0].draftId)).success,false);email=a.email;
+
   // A linked month freezes the ledger-significant registration identity.
   const deniedChange = await saveSalesTaxProfileAction({businessId:business.id,businessName:'Example',registrationNo:'87654321',authorities:['FBR']});
   assert.equal(deniedChange.success,false); assert.match(deniedChange.error,/capital ledger/);

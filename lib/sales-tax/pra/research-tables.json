@@ -1,0 +1,381 @@
+{
+  "withholding": [
+    {
+      "id": "WH-01",
+      "scenario": "Govt dept/autonomous/public-sector/budget-funded recipient pays registered (non-ad) provider",
+      "base": "Tax shown on tax invoice (Rule 5)",
+      "reference": "Withholding Rules 2015 rr.2,5,8-11 as summarised in BR 20 Feb 2015 & Studocu official notification text; Iris Manual Dec 2024",
+      "condition": "100% of sales tax shown on invoice",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-02",
+      "scenario": "Govt etc. pays provider who is an ACTIVE TAXPAYER COMPANY (non-ad)",
+      "base": "Tax shown on invoice",
+      "reference": "Rule 3 exclusion for active-taxpayer companies vs Rule 5 (Yousuf Adil Tax Bulletin Aug 2025 analysis of Notification /845 dated 10 Jul 2025)",
+      "condition": "100% under Rule 5 read with Rule 3 exclusion CONFLICT - see WH-03",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-03",
+      "scenario": "Company recipient (telecom/banking/insurance) pays ACTIVE TAXPAYER COMPANY provider (non-ad)",
+      "base": "Sales tax amount charged (shown on invoice)",
+      "reference": "Notification PRA/Orders.06/2021/846 dated 10 Jul 2025 inserting Rule 5A(a) - secondary reproductions (PKRevenue 25 Jul 2025, ProPakistani 11 Jul 2025, Yousuf Adil Aug 2025)",
+      "condition": "80% of amount of sales tax",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-04",
+      "scenario": "Company recipient (other) pays ACTIVE TAXPAYER COMPANY provider (non-ad)",
+      "base": "Sales tax amount charged",
+      "reference": "Rule 5A(b) via Notification /846 (10 Jul 2025) - secondary",
+      "condition": "20% of amount of sales tax",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-05",
+      "scenario": "Any withholding agent pays registered provider - advertisement services",
+      "base": "Whole tax shown on invoice; if tax not indicated on invoice, applicable rate on gross value of service",
+      "reference": "Withholding Rules 2015 advertising rule (Rule 6 in 2015 summary / BR 2015); Iris Manual 2.2.2",
+      "condition": "100% of sales tax",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-06",
+      "scenario": "Withholding agent pays UNREGISTERED provider (non-ad)",
+      "base": "Applicable rate x gross value of taxable services (Rule 6(1) 2015 text)",
+      "reference": "Withholding Rules 2015 Rule 6; BR 2015 summary",
+      "condition": "100% at applicable rate",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-07",
+      "scenario": "Registered person (recipient) pays unregistered provider",
+      "base": "Gross value x applicable rate",
+      "reference": "Rules 2015 rr.2(1)(f)(vi),6,8 - secondary/official text via Studocu",
+      "condition": "100% at applicable rate (same as WH-06)",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-08",
+      "scenario": "Provider is telecom service",
+      "base": "-",
+      "reference": "Rule 3(1) exclusion (telecom/banking/courier/insurance)",
+      "condition": "EXCLUDED from withholding rules (0% withholding under Rules)",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-09",
+      "scenario": "Provider is banking company",
+      "base": "-",
+      "reference": "Rule 3",
+      "condition": "EXCLUDED (0%)",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-10",
+      "scenario": "Provider is courier",
+      "base": "-",
+      "reference": "Rule 3",
+      "condition": "EXCLUDED (0%)",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-11",
+      "scenario": "Provider is insurance company - risk/service in Punjab, provider in Punjab",
+      "base": "-",
+      "reference": "Rule 3; Rule 3(2) exception converse",
+      "condition": "EXCLUDED (0%)",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-12",
+      "scenario": "Insurance provided from OUTSIDE Punjab re risk located in/relating to Punjab",
+      "base": "Tax charged / applicable rate x value",
+      "reference": "Rule 3(2) exception (HOA Withholding Card Tax Year 2027 secondary summary)",
+      "condition": "Withholding APPLIES (rate per Rule 5/5A as applicable - verify provider active-company status)",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-13",
+      "scenario": "Provider is individual/AOP (not company), registered, NOT active taxpayer, recipient is govt/company agent",
+      "base": "Tax shown on invoice (Rule 5)",
+      "reference": "Rules 3/5: Rule 3 company-active exclusion does not cover individual/AOP",
+      "condition": "100% of tax shown on invoice",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-14",
+      "scenario": "Provider is individual/AOP ACTIVE taxpayer (not company), recipient company",
+      "base": "Tax shown on invoice",
+      "reference": "Rule 5A text summaries specify 'company'; inference flagged",
+      "condition": "Rule 5A by its terms applies to active taxpayer COMPANIES only; Rule 3 exclusion also company-specific - therefore Rule 5 (100%) may apply. UNVERIFIED - flag",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-15",
+      "scenario": "Provider is company, registered but NOT active taxpayer (fails 2-return test from 2026-07-01 definition)",
+      "base": "Tax shown on invoice",
+      "reference": "Rules 3/5/5A read together; active definition s.2(1) as substituted Act L of 2026",
+      "condition": "100% under Rule 5 (Rule 5A requires active status; Rule 3 exclusion requires active)",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-16",
+      "scenario": "Reduced-rate service provider (e.g. 8% without input adjustment) paid by withholding agent",
+      "base": "Sales tax amount shown on invoice (at reduced rate)",
+      "reference": "Rules 5/5A (% of sales tax) + Second Schedule Part III",
+      "condition": "Withhold % of the (reduced) sales tax amount charged - e.g. 100% / 80% / 20% of the 8% tax, NOT 16%",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-17",
+      "scenario": "Fixed-tax provider (property developer / freight forwarder Rs1,000 per B/L)",
+      "base": "-",
+      "reference": "No primary text accessed",
+      "condition": "UNVERIFIED - fixed tax persons themselves barred from input credit s.16B(3); whether recipients withhold on fixed amount not found in sources accessed. Flag REQUIRES_REVIEW, do not default 100%",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-18",
+      "scenario": "Non-resident / outside-Punjab provider, service received/consumed in Punjab (reverse charge s.3(2)/s.11(2))",
+      "base": "Value x applicable rate",
+      "reference": "PSTSA ss.3(2),4,11(2),14A; PRA FAQ Q24 (2015)",
+      "condition": "Reverse charge: recipient pays full tax; WITHHOLDING rules interaction unresolved. Old Adjustment Rules summary: no input adjustment for s.4 origin/reverse-charge tax (deposit whole without deduction) - CONFLICTS with general s.16(2) - flag",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-19",
+      "scenario": "Withholding agent is NOT registered as service provider (only withholding obligation)",
+      "base": "As applicable",
+      "reference": "Withholding Rules 2015 r.9-10; Iris FAQ Q36-56; Iris Manual Ch.6",
+      "condition": "Agent withholds per Rows above",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-20",
+      "scenario": "Withholding agent fails to withhold or deposit",
+      "base": "Tax amount not withheld/deposited",
+      "reference": "PSTSA ss.14(2)-(3),11A,48,49",
+      "condition": "Agent personally liable for tax amount + default surcharge s.49; penal consequences s.48",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-21",
+      "scenario": "Government recipient pays active taxpayer COMPANY provider (non-advertisement)",
+      "base": "Tax amount",
+      "reference": "WH Rules rr.3,5,5A (compilation pp.409-410)",
+      "condition": "UNRESOLVED: r.3 exclusion vs r.5A (r.5A classes are company recipients). Flag per-payment; do NOT default 0/20/80/100.",
+      "status": "UNRESOLVED"
+    },
+    {
+      "id": "WH-22",
+      "scenario": "Active taxpayer AOP/individual provider paid by company (non-ad)",
+      "base": "Tax shown on invoice",
+      "reference": "rr.3,5,5A",
+      "condition": "r.5A by terms applies only to active taxpayer COMPANIES; r.3 also company-specific => r.5 100% reading. UNVERIFIED inference.",
+      "status": "UNRESOLVED"
+    },
+    {
+      "id": "WH-23",
+      "scenario": "Provider rejection of STWH entry / delayed deposit",
+      "base": "Tax amount",
+      "reference": "WH Rules r.12; Iris Manual v4",
+      "condition": "Credit only for tax deducted AND deposited (r.12(1)(c)); Iris rejection blocks provider claim until delinked (Manual 2024, B-historical).",
+      "status": "UNRESOLVED"
+    },
+    {
+      "id": "WH-24",
+      "scenario": "Advertisement services — provider credit",
+      "base": "Invoice tax or rate x gross if unstated",
+      "reference": "WH Rules rr.7,13(2)",
+      "condition": "Withhold 100% invoice tax (r.7); provider gets NO adjustment/credit for withheld ad tax (r.13(2)).",
+      "status": "CONTENT_VERIFIED_C"
+    },
+    {
+      "id": "WH-25",
+      "scenario": "Franchise imported service reverse-charge input",
+      "base": "Tax paid under s.4",
+      "reference": "Adjustment R6 proviso",
+      "condition": "Adjustment R6 proviso (/690/26, 8 Jun 2026): franchisee entitled to input adjustment subject to Act/rules; general s.4 reverse-charge input otherwise barred by R6 main rule.",
+      "status": "CONTENT_VERIFIED_C"
+    }
+  ],
+  "mapping": [
+    {
+      "section": "Sales Tax Credit / Debit (Iris return 35)",
+      "name": "Domestic Purchases excluding fixed assets for Providing of Service",
+      "group": "Annex-A (Purchases)",
+      "source": "Sum Annex-A input tax (excl fixed assets)",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Sales Tax Credit",
+      "name": "Imports excluding fixed assets (incl. value addition tax on commercial imports)",
+      "group": "Annex-B (Imports)",
+      "source": "Sum Annex-B",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Sales Tax Credit",
+      "name": "Capital / Fixed Assets (Domestic Purchases & Imports)",
+      "group": "Annex-A/B capital portion (manual)",
+      "source": "Sum capital input tax declared in period - POST-2026: s.16CC instalment treatment in portal NOT in Dec-2024 manual",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Sales Tax Credit",
+      "name": "(-) Reduced rate input / Non-creditable inputs (exempt, non-taxed, other-jurisdiction taxed)",
+      "group": "Annex-A + Annex-B",
+      "source": "Non-creditable portion of current input",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Sales Tax Credit",
+      "name": "Input tax for the month = [(1+2+3)-4]",
+      "group": "-",
+      "source": "150101+150102+150103-150104",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Sales Tax Credit",
+      "name": "Input allowed for adjustment (under section 16C)",
+      "group": "-",
+      "source": "Portal-capped amount: pre-2026-07 min(150105, 90% output); from 2026-07-01 80% output (s.16C(1) as amended). Whether capital instalments (s.16CC) enter this code or bypass it is UNRESOLVED",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Sales Tax Credit",
+      "name": "Credit carried forward from previous tax period(s)",
+      "group": "-",
+      "source": "Previous period excess credit carried in portal",
+      "status": "CONFLICTING_HISTORICAL"
+    },
+    {
+      "section": "Sales Tax Credit",
+      "name": "Credit adjustment against excess payment from previous period(s)",
+      "group": "-",
+      "source": "Excess payment adjustment",
+      "status": "CONFLICTING_HISTORICAL"
+    },
+    {
+      "section": "Sales Tax Credit",
+      "name": "Sales Tax withheld by buyer as withholding agent (Annex-C STWH)",
+      "group": "Annex-C (STWH invoices)",
+      "source": "Sum verified STWH invoices claimed in Annex-C same period as sales invoice",
+      "status": "CONFLICTING_HISTORICAL"
+    },
+    {
+      "section": "Sales Tax Credit",
+      "name": "s.16B(1)(d) disallowance re WH/Cr.Notes (label truncated in manual extraction)",
+      "group": "-",
+      "source": "Portal adjustment - text partially legible only",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Sales Tax Credit",
+      "name": "Allowances of input tax credit and reduction of output tax out of previous return column 7c (label as extracted)",
+      "group": "-",
+      "source": "Portal adjustment",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Sales Annex",
+      "name": "Domestic Sales",
+      "group": "Annex-C",
+      "source": "Sum output tax in Debit tab",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Sales Annex",
+      "name": "Branch-wise Domestic Sales",
+      "group": "Annex-G1 (per screenshot)",
+      "source": "Branch split of Annex-C",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Sales Annex",
+      "name": "Exports of services",
+      "group": "Annex-D (Exports)",
+      "source": "Export value/tax per Adjustment Rules Ch.IV refund workflow (separate from return output)",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Adjustments",
+      "name": "Debit / Credit Notes",
+      "group": "Annex-I",
+      "source": "Net adjustment to sales/purchases",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Arrears",
+      "name": "Arrears",
+      "group": "Annex-G",
+      "source": "Department-determined arrears",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Determination",
+      "name": "Available Balance (Output - admissible input - withheld) [old SST-03 formula Sr.13 = 11-(7+12) in secondary reproduction]",
+      "group": "Main return",
+      "source": "Output tax minus (16C-allowed input + carried credit + STWH) per portal sequence",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Payment",
+      "name": "Payment / PSID / CPR",
+      "group": "Payment tab (s.3.12)",
+      "source": "Net payable from Payable/Refundable tab",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Verification",
+      "name": "Verification (PIN) and Submit; Print / Print with Annexes",
+      "group": "Verification tab (s.3.13)",
+      "source": "Enter PIN, Verify, Save draft, Submit",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Withholding Statement",
+      "name": "Statement by withholding agent (only-WH persons); incl. nil statement",
+      "group": "Withholding module (Manual Ch.6); older Form A",
+      "source": "Sum STWH invoices deposited",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Collecting Agent",
+      "name": "Statement by Collecting Agent (banks s.7.1; other collecting agents s.7.2)",
+      "group": "Collecting Agent module; Collecting Agent Template (Excel)",
+      "source": "Tax collected on digital settlements for listed services",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Invoice Mgmt",
+      "name": "Sales/Purchase/STWH/Debit/Credit invoices via data entry or Excel upload",
+      "group": "Invoice Management (feeds Annex A/B/C/D/I)",
+      "source": "Valid status required before claim (Valid/Invalid/Pending validation/Claimed statuses)",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Sales Tax Credit / Payable",
+      "name": "Payable (historical row 12)",
+      "group": "Sales Tax Credit",
+      "source": "Manual v4 historical; verify 2026 screen",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Sales Tax Credit / Payable",
+      "name": "Refundable (historical row 13)",
+      "group": "Sales Tax Credit",
+      "source": "",
+      "status": "HISTORICAL_B_2024"
+    },
+    {
+      "section": "Sales Tax Credit / Payable",
+      "name": "Balance / Head-wise payable (historical row 14)",
+      "group": "Sales Tax Credit",
+      "source": "",
+      "status": "HISTORICAL_B_2024"
+    }
+  ]
+}

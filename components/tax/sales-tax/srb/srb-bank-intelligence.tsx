@@ -1,24 +1,49 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { allocateSrbBankPaymentAction, deleteSrbBankEvidenceAction, deleteSrbBankStatementAction, getSrbBankAuditAction, getSrbBankEvidenceAction, getSrbBankIntelligenceAction, getSrbInvoiceLinkSummaryAction, getSrbPriorPurchasesAction, removeSrbBankAllocationAction, reviewSrbBankRowAction, uploadSrbBankEvidenceAction, uploadSrbBankIntelligenceAction } from "@/app/actions/sales-tax-srb-bank";
-import { categoryAllowed, srbPossibleMatch, srbPossibleCreditNotes, srbPurchaseKey, srbPurchaseSnapshot, SRB_BANK_CATEGORIES, type SrbBankAllocation, type SrbBankCategory, type SrbBankRow, type SrbBankStatement, type SrbPurchaseCandidate } from "@/lib/sales-tax/srb/bank-intelligence";
+import { saveSrbReceiptLinkAction, allocateSrbBankPaymentAction, deleteSrbBankEvidenceAction, deleteSrbBankStatementAction, getSrbBankEvidenceAction, getSrbBankIntelligenceAction, getSrbInvoiceLinkSummaryAction, getSrbPriorPurchasesAction, removeSrbBankAllocationAction, reviewSrbBankRowAction, uploadSrbBankEvidenceAction, uploadSrbBankIntelligenceAction } from "@/app/actions/sales-tax-srb-bank";
+import { receiptLinks, srbSaleSnapshot, categoryAllowed, srbPossibleMatch, srbPossibleCreditNotes, srbPurchaseKey, srbPurchaseSnapshot, SRB_BANK_CATEGORIES, type SrbBankAllocation, type SrbBankCategory, type SrbBankRow, type SrbBankStatement, type SrbPurchaseCandidate } from "@/lib/sales-tax/srb/bank-intelligence";
 
 import { formatRupees, toPaisa } from "@/lib/sales-tax/money";
 import type { SrbInvoiceLinkSummary } from "@/lib/sales-tax/srb/invoice-link-summary";
-import type { SrbPurchaseEntry } from "@/lib/sales-tax/srb/types";
+import { BankInvoiceOverview } from "../bank-invoice-overview";
+import type { SrbSaleEntry, SrbPurchaseEntry } from "@/lib/sales-tax/srb/types";
 
 type EvidenceItem = { id: string; statementId: string; rowId: string; allocationId: string; fileName: string; sizeBytes: number; storageVersion: number; createdAt: string };
 
-export function SrbBankIntelligence({ filingId, period, purchases, readOnly = false }: { filingId: string; period: { year: number; month: number }; purchases: SrbPurchaseEntry[]; readOnly?: boolean }) {
+export function SrbBankIntelligence({ filingId, period, purchases, sales = [], readOnly = false, onBlockChange }: { filingId: string; period: { year: number; month: number }; purchases: SrbPurchaseEntry[]; sales?: SrbSaleEntry[]; readOnly?: boolean; onBlockChange?: (reason: string | null) => void }) {
   const [statements, setStatements] = useState<SrbBankStatement[]>([]);
+  const [invoiceTab, setInvoiceTab] = useState(true);
+  const invoices = useMemo(() => {
+    const receipts = statements.flatMap(statement => statement.rows.flatMap(receiptLinks));
+    const amounts = new Map<string, SrbBankAllocation[]>();
+    for (const statement of statements) for (const row of statement.rows) for (const link of row.allocations ?? []) {
+      if ((link.purchaseFilingId ?? filingId) !== filingId) continue;
+      const group = amounts.get(link.purchaseId) ?? []; group.push(link); amounts.set(link.purchaseId, group);
+    }
+    return [
+    ...sales.filter(s => s.docType === "SI").map(s => ({number:s.docNo, direction:"SALES", linkedPaisa:String(receipts.reduce((sum,r)=>sum+(r.saleId===s.id?BigInt(r.amountPaisa):0n),0n)), staleLinks:receipts.some(r=>r.saleId===s.id && r.snapshot!==srbSaleSnapshot(s)), party:s.buyerName, date:s.docDate, total:((s.valueExclTax + s.salesTax)/100).toFixed(2)})),
+    ...purchases.filter(p => p.docType === "PI").map(p => ({number:p.docNo, direction:"PURCHASE", linkedPaisa:String((amounts.get(p.id) ?? []).reduce((n,l)=>n+BigInt(l.amountPaisa),0n)), staleLinks:(amounts.get(p.id) ?? []).some(l=>l.purchaseSnapshot !== srbPurchaseSnapshot(p)), party:p.supplierName, date:p.docDate, total:((p.valueExclTax + p.salesTax)/100).toFixed(2)}))
+  ]; }, [sales,purchases,statements,filingId]);
+  const reviewRows = useMemo(() => statements.flatMap(s => s.rows.map(r => ({id:r.id, date:r.date, description:[r.description,r.reference].filter(Boolean).join(" "), debit:r.debit?.toFixed(2) ?? "", credit:r.credit?.toFixed(2) ?? ""}))), [statements]);
   const [bankName, setBankName] = useState("");
   const [accountLabel, setAccountLabel] = useState("");
+  const statementInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [choices, setChoices] = useState<Record<string, SrbBankCategory>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [skipStatement, setSkipStatement] = useState(false);
+  const pendingRows = statements.reduce((sum, statement) => sum + statement.rows.filter(row => !row.category || (choices[row.id] && choices[row.id] !== row.category)).length, 0);
+  let block: string | null = null;
+  if (!loaded || busy) block = "Wait for the bank operation to finish.";
+  else if (loadFailed) block = "Reload your bank statements before continuing.";
+  else if (file) block = "Import the selected statement or clear the file selection.";
+  else if (pendingRows) block = "Save the review for " + pendingRows + " bank transaction(s) before continuing.";
+  else if (!statements.length && !skipStatement) block = "Import a statement or confirm that you are continuing without one.";
+  useEffect(() => { onBlockChange?.(block); }, [onBlockChange, block]);
   const [previousPurchases, setPreviousPurchases] = useState<SrbPurchaseCandidate[]>([]);
   const [previousCreditNotes, setPreviousCreditNotes] = useState<SrbPurchaseCandidate[]>([]);
   const [previousLoading, setPreviousLoading] = useState(true);
@@ -35,8 +60,6 @@ export function SrbBankIntelligence({ filingId, period, purchases, readOnly = fa
   }, [filingId]);
   const notes = useMemo(() => [...purchases.filter((p) => p.docType === "CN").map((entry) => ({ filingId, year: period.year, month: period.month, entry })), ...previousCreditNotes], [purchases, filingId, period.year, period.month, previousCreditNotes]);
   const candidates = useMemo(() => [...purchases.filter((p) => p.docType === "PI" || p.docType === "DN").map((entry) => ({ filingId, year: period.year, month: period.month, entry })), ...previousPurchases], [purchases, filingId, period.year, period.month, previousPurchases]);
-  const [history, setHistory] = useState<{ id: string; eventType: string; eventDataJson: string; createdAt: string }[]>([]);
-  const [historyError, setHistoryError] = useState("");
   const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
   const [evidenceMutationsEnabled, setEvidenceMutationsEnabled] = useState(false);
   const [evidenceError, setEvidenceError] = useState("");
@@ -47,25 +70,29 @@ export function SrbBankIntelligence({ filingId, period, purchases, readOnly = fa
       else setEvidenceError(result.error);
     } catch { setEvidenceError("Could not load bank evidence."); }
   }, [filingId]);
-  const loadHistory = useCallback(async () => {
-    try {
-      const result = await getSrbBankAuditAction(filingId);
-      if (result.success) { setHistory(result.events); setHistoryError(""); }
-      else setHistoryError(result.error);
-    } catch { setHistoryError("Could not load bank review history."); }
-  }, [filingId]);
 
   const load = useCallback(async () => {
-    setLoaded(false);
+    setLoaded(false); setLoadFailed(false);
     try {
       const result = await getSrbBankIntelligenceAction(filingId);
       if (result.success) setStatements(result.statements);
-      else setMessage(result.error);
-    } catch { setMessage("Could not load bank intelligence."); }
+      else { setLoadFailed(true); setMessage(result.error); }
+    } catch { setLoadFailed(true); setMessage("Could not load bank intelligence."); }
     finally { setLoaded(true); }
   }, [filingId]);
-  useEffect(() => { void load(); void loadHistory(); void loadPrevious(); void loadEvidence(); }, [load, loadHistory, loadPrevious, loadEvidence]);
+  useEffect(() => { void load(); void loadPrevious(); void loadEvidence(); }, [load, loadPrevious, loadEvidence]);
 
+  async function linkReceipt(statementId:string,row:SrbBankRow,saleId:string | null, amount?:string, removeSnapshot?:string) {
+    const sale = sales.find(s=>s.id===saleId);
+    if (saleId && !sale) return;
+    setBusy(true);
+    try {
+      const result = await saveSrbReceiptLinkAction(filingId,statementId,row.id,saleId,sale ? srbSaleSnapshot(sale) : removeSnapshot ?? "",amount);
+      if (result.success) { setStatements(result.statements); setMessage(saleId ? "Sales receipt linked." : "Receipt link removed."); }
+      else setMessage(result.error);
+    } catch {setMessage("Could not save this link. Try again.");}
+    finally {setBusy(false);}
+  }
   async function upload() {
     if (!file) { setMessage("Choose a CSV or XLSX statement."); return; }
     setBusy(true); setMessage("");
@@ -73,7 +100,7 @@ export function SrbBankIntelligence({ filingId, period, purchases, readOnly = fa
       const fd = new FormData();
       fd.set("filingId", filingId); fd.set("bankName", bankName); fd.set("accountLabel", accountLabel); fd.set("file", file);
       const result = await uploadSrbBankIntelligenceAction(fd);
-      if (result.success) { setStatements(result.statements); void loadHistory(); setFile(null); setMessage("Statement imported. Review the transactions against the original statement."); }
+      if (result.success) { setStatements(result.statements); setSkipStatement(false); setFile(null); if (statementInput.current) statementInput.current.value = ""; setMessage("Statement imported. Review the transactions against the original statement."); }
       else setMessage(result.error);
     } catch { setMessage("Could not import the statement."); }
     finally { setBusy(false); }
@@ -82,7 +109,7 @@ export function SrbBankIntelligence({ filingId, period, purchases, readOnly = fa
     setBusy(true); setMessage("");
     try {
       const result = await reviewSrbBankRowAction(filingId, statementId, rowId, selected);
-      if (result.success) { setStatements(result.statements); void loadHistory(); setMessage("Classification saved. It does not change the return."); }
+      if (result.success) { setStatements(result.statements); setMessage("Classification saved. It does not change the return."); }
       else setMessage(result.error);
     } catch { setMessage("Could not save classification."); }
     finally { setBusy(false); }
@@ -100,7 +127,7 @@ export function SrbBankIntelligence({ filingId, period, purchases, readOnly = fa
     setBusy(true); setMessage("");
     try {
       const result = await allocateSrbBankPaymentAction({ filingId, statementId, rowId, purchaseFilingId, purchaseId, amount });
-      if (result.success) { setStatements(result.statements); void loadHistory(); setMessage("Invoice link saved for review only; no payment was verified and no return was changed."); }
+      if (result.success) { setStatements(result.statements); setMessage("Invoice link saved for review only; no payment was verified and no return was changed."); }
       else setMessage(result.error);
     } catch { setMessage("Could not save the invoice link."); }
     finally { setBusy(false); }
@@ -109,7 +136,7 @@ export function SrbBankIntelligence({ filingId, period, purchases, readOnly = fa
     setBusy(true); setMessage("");
     try {
       const result = await removeSrbBankAllocationAction(filingId, statementId, rowId, allocationId);
-      if (result.success) { setStatements(result.statements); void loadHistory(); setMessage("Invoice link removed; the return was not changed."); }
+      if (result.success) { setStatements(result.statements); setMessage("Invoice link removed; the return was not changed."); }
       else setMessage(result.error);
     } catch { setMessage("Could not remove the invoice link."); }
     finally { setBusy(false); }
@@ -119,7 +146,7 @@ export function SrbBankIntelligence({ filingId, period, purchases, readOnly = fa
     setBusy(true); setMessage("");
     try {
       const result = await deleteSrbBankStatementAction(filingId, statementId);
-      if (result.success) { setStatements(result.statements); void loadHistory(); setMessage("Imported rows removed."); }
+      if (result.success) { setStatements(result.statements); setMessage("Imported rows removed."); }
       else setMessage(result.error);
     } catch { setMessage("Could not remove the statement."); }
     finally { setBusy(false); }
@@ -130,30 +157,32 @@ export function SrbBankIntelligence({ filingId, period, purchases, readOnly = fa
       <div>
         <h3 className="text-sm font-semibold">Bank Intelligence</h3>
         <p className="mt-1 text-xs text-muted-foreground">Review statement transactions, including loans and assets. Categories are suggestions, not proof or return entries. No transaction is sent to SRB.</p>
+        <details className="mt-2 text-xs"><summary className="cursor-pointer font-medium">File limits, invoice matching and evidence storage</summary>
         <p className="mt-1 text-xs text-muted-foreground">You may manually link reviewed supplier debits to this month’s purchases or purchases from up to 36 earlier SRB filing months of the same business. Links are not proof of payment or Rule 22A compliance; credit notes, withholding and unrecorded payments need separate review.</p>
         <p className="mt-1 text-xs text-muted-foreground">Possible credit-note hints use supplier registration and original invoice number, from this month and the 36 most recent earlier SRB filing months only. They can miss notes or identify the wrong invoice; later and unloaded months are not checked. Refresh earlier months after changes. No note or withholding is automatically deducted.</p>
         <p className="mt-1 text-xs text-muted-foreground">UTF-8 CSV and standard XLSX only, up to 8 MB. XLSX files also have archive size and format limits. The first sheet must fit within 3,000 rows, 100 columns and 150,000 cells; at most 2,000 transactions per month. Parsed rows are saved in this SRB month; the original file is not saved. Direction can be inferred and references may be extracted from narration. Check both against the original statement. Do not upload more personal data than needed.</p>
         <p className="mt-1 text-xs text-muted-foreground">Optional supporting file contents are encrypted before storage in the application database; file names and other metadata are not encrypted. Files remain until removed or the filing is deleted; backups may retain copies. PDF, JPG or PNG only, 2 MiB per file, up to 3 per link and 20 per month. Files are not malware-scanned or verified and are downloaded, not previewed. Storage security and encryption depend on deployment; do not upload sensitive real documents until access, encryption and backups are verified. Attachments do not prove payment or compliance. Remove them before deleting their link or statement.</p>
         <p className="mt-1 text-xs text-muted-foreground">At import, possible overlaps are flagged using date, description and amount across this business, including other accounts and months. These hints can miss duplicates or flag legitimate repeats; compare original statements. Hints are not updated after later changes.</p>
+        </details>
       </div>
       {!readOnly && <div className="grid gap-2 sm:grid-cols-2">
+        <details className="sm:col-span-2"><summary className="cursor-pointer text-xs font-medium">Account details (optional)</summary><div className="mt-2 grid gap-2 sm:grid-cols-2">
         <label className="text-xs">Bank name<input className="mt-1 h-9 w-full rounded border bg-background px-2" value={bankName} onChange={(e) => setBankName(e.target.value)} maxLength={80} /></label>
         <label className="text-xs">Account label<input className="mt-1 h-9 w-full rounded border bg-background px-2" value={accountLabel} onChange={(e) => setAccountLabel(e.target.value)} maxLength={80} placeholder="e.g. Business account" /></label>
-        <label className="text-xs sm:col-span-2">Statement file<input className="mt-1 block w-full text-xs" type="file" accept=".csv,.xlsx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-        <button type="button" disabled={busy} onClick={upload} className="w-fit rounded border px-3 py-2 text-xs disabled:opacity-50">{busy ? "Working…" : "Import statement"}</button>
+        </div></details>
+        <label className="text-xs sm:col-span-2">Statement file<input ref={statementInput} disabled={busy} className="mt-1 block w-full text-xs" type="file" accept=".csv,.xlsx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+        <button type="button" disabled={busy || !file} onClick={upload} className="w-fit rounded-lg bg-emerald-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Working…" : "Import statement"}</button>
       </div>}
       {message && <p role="status" className="rounded border p-2 text-xs">{message}</p>}
+      {loadFailed && <button type="button" className="text-xs underline" onClick={() => void load()}>Retry loading statements</button>}
+      {loaded && !loadFailed && !readOnly && !statements.length && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={skipStatement} onChange={e => setSkipStatement(e.target.checked)} />Continue without a bank statement for this month</label>}
       {!loaded && <p className="text-xs">Loading bank intelligence…</p>}
       <button type="button" disabled={previousLoading} className="text-xs underline disabled:opacity-50" onClick={() => void loadPrevious()}>{previousLoading ? "Loading earlier months…" : "Refresh earlier months"}</button>
       {evidenceError && <p role="status" className="text-xs">{evidenceError} <button type="button" className="underline" onClick={() => void loadEvidence()}>Retry evidence</button></p>}
       {previousError && <p role="status" className="text-xs">{previousError} <button type="button" className="underline" onClick={() => void loadPrevious()}>Retry</button></p>}
       {previousTruncated && <p className="text-xs text-amber-700">Only the 36 most recent earlier SRB months are available for selection. Review older invoices separately.</p>}
-      <details className="rounded border p-2 text-xs">
-        <summary className="cursor-pointer font-medium">Bank review history</summary>
-        <p className="mt-2 text-muted-foreground">Last 100 recorded actions after this feature was added. History does not verify a payment; earlier actions are not shown. Action metadata, including identifiers and link amounts, remains after statement removal; deletion records counts, not every removed link.</p>
-        {historyError ? <p role="status">{historyError} <button type="button" className="underline" onClick={() => void loadHistory()}>Retry</button></p> : history.length === 0 ? <p className="mt-1">No recorded actions.</p> : <ol className="mt-2 space-y-1">{history.map((event) => <li key={event.id}>{new Date(event.createdAt).toLocaleString()} · {auditDescription(event.eventType, event.eventDataJson)}</li>)}</ol>}
-      </details>
-      {statements.map((statement) => <div key={statement.id} className="space-y-2 rounded border p-3">
+      {loaded && !loadFailed && <BankInvoiceOverview currentMonthLinks invoices={invoices} rows={reviewRows} reviewed={statements.reduce((n,s) => n + s.rows.filter(r => r.category).length,0)} invoiceTab={invoiceTab} onTab={setInvoiceTab} onRow={row => {setInvoiceTab(false); requestAnimationFrame(() => document.getElementById("srb-row-" + row.id)?.focus());}} />}
+      {!invoiceTab && statements.map((statement) => <div key={statement.id} className="space-y-2 rounded border p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium">{statement.bankName} · {statement.accountLabel} · {statement.fileName}</p>
           {!readOnly && <button type="button" disabled={busy} onClick={() => void remove(statement.id)} className="rounded border px-2 py-1 text-xs">Remove imported rows</button>}
@@ -164,7 +193,15 @@ export function SrbBankIntelligence({ filingId, period, purchases, readOnly = fa
           <thead><tr><th className="p-2">Date</th><th className="p-2">Description / reference</th><th className="p-2">Debit</th><th className="p-2">Credit</th><th className="p-2">Review category</th></tr></thead>
           <tbody>{statement.rows.map((row) => {
             const selected = choices[row.id] ?? row.category ?? row.suggestion;
-            return <tr key={row.id} className="border-t align-top"><td className="p-2">{row.date}</td><td className="max-w-xs p-2">{row.description}{row.reference && <div className="text-muted-foreground">Ref: {row.reference}</div>}</td><td className="p-2">{row.debit == null ? "—" : row.debit.toFixed(2)}</td><td className="p-2">{row.credit == null ? "—" : row.credit.toFixed(2)}</td><td className="p-2"><select aria-label={`Category for ${row.date} ${row.description}`} disabled={readOnly || busy} className="max-w-[15rem] rounded border bg-background p-1" value={selected} onChange={(e) => setChoices((old) => ({ ...old, [row.id]: e.target.value as SrbBankCategory }))}>{Object.entries(SRB_BANK_CATEGORIES).filter(([code]) => categoryAllowed(code as SrbBankCategory, row.debit, row.credit)).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select><div className="mt-1 flex items-center gap-2"><span>{row.category && selected === row.category ? "Reviewed" : row.category ? "Changed — not saved" : "Suggested — not reviewed"}</span>{!readOnly && <button type="button" disabled={busy} className="rounded border px-2 py-1" onClick={() => void confirm(statement.id, row.id, selected)}>Save review</button>}</div><div className="mt-1 text-muted-foreground">Suggestion: {SRB_BANK_CATEGORIES[row.suggestion]} · {row.confidenceSource === "LEGACY" ? "0% placeholder (legacy confidence not recorded)" : `${Math.round(row.confidence * 100)}% confidence (${row.confidenceSource === "GEMINI" ? "Gemini" : "rules"})`}</div><div className="text-muted-foreground">{row.confidenceReason}</div>{(row.category === "SUPPLIER_PAYMENT" || (row.allocations?.length ?? 0) > 0) && <InvoiceLinks row={row} statementId={statement.id} filingId={filingId} candidates={candidates} notes={notes} evidence={evidence} evidenceMutationsEnabled={evidenceMutationsEnabled} onEvidenceChanged={() => { void loadEvidence(); void loadHistory(); }} linksByPurchase={linksByPurchase} readOnly={readOnly} busy={busy} onAdd={(purchaseFilingId, purchaseId, amount) => allocate(statement.id, row.id, purchaseFilingId, purchaseId, amount)} onRemove={(id) => removeLink(statement.id, row.id, id)} />}</td></tr>;
+            const links = receiptLinks(row);
+            const remaining = (toPaisa(row.credit) ?? 0) - links.reduce((sum,l)=>sum+l.amountPaisa,0);
+            return <tr key={row.id} id={"srb-row-" + row.id} tabIndex={-1} className="border-t align-top focus:bg-muted"><td className="p-2">{row.date}</td><td className="max-w-xs p-2">{row.description}{row.reference && <div className="text-muted-foreground">Ref: {row.reference}</div>}</td><td className="p-2">{row.debit == null ? "—" : row.debit.toFixed(2)}</td><td className="p-2">{row.credit == null ? "—" : row.credit.toFixed(2)}</td><td className="p-2"><select aria-label={`Category for ${row.date} ${row.description}`} disabled={readOnly || busy} className="max-w-[15rem] rounded border bg-background p-1" value={selected} onChange={(e) => setChoices((old) => ({ ...old, [row.id]: e.target.value as SrbBankCategory }))}>{Object.entries(SRB_BANK_CATEGORIES).filter(([code]) => categoryAllowed(code as SrbBankCategory, row.debit, row.credit)).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select><div className="mt-1 flex items-center gap-2"><span>{row.category && selected === row.category ? "Reviewed" : row.category ? "Changed — not saved" : "Suggested — not reviewed"}</span>{!readOnly && <button type="button" disabled={busy} className="rounded border px-2 py-1" onClick={() => void confirm(statement.id, row.id, selected)}>Save review</button>}</div><div className="mt-1 text-muted-foreground">Suggestion: {SRB_BANK_CATEGORIES[row.suggestion]} · {row.confidenceSource === "LEGACY" ? "0% placeholder (legacy confidence not recorded)" : `${Math.round(row.confidence * 100)}% confidence (${row.confidenceSource === "GEMINI" ? "Gemini" : "rules"})`}</div><div className="text-muted-foreground">{row.confidenceReason}</div>{row.category === "CUSTOMER_RECEIPT" && <div className="mt-2 rounded border p-2">{links.map(link=><div key={link.saleId}>
+        <p>Linked receipt {formatRupees(link.amountPaisa)} ? {sales.find(s=>s.id===link.saleId)?.docNo ?? "Invoice unavailable"}</p>
+        {!readOnly && <button type="button" disabled={busy} className="underline" onClick={()=>void linkReceipt(statement.id,row,null,undefined,link.snapshot)}>Remove receipt link</button>}
+      </div>)}{remaining>0 && !readOnly && <form key={remaining} onSubmit={e=>{e.preventDefault();void linkReceipt(statement.id,row,String(new FormData(e.currentTarget).get("saleId")),String(new FormData(e.currentTarget).get("amount")));}}>
+        <label>Sales invoice<select name="saleId" required defaultValue="" className="block max-w-full rounded border p-1"><option value="">Choose invoice</option>{sales.filter(s=>s.docType==="SI").map(s=><option key={s.id} value={s.id}>{s.docNo} ? {s.buyerName}</option>)}</select></label>
+        <label className="block">Amount to link (Rs)<input name="amount" type="number" required min="0.01" step="0.01" max={(remaining/100).toFixed(2)} defaultValue={(remaining/100).toFixed(2)} className="block w-full rounded border p-1" /></label>
+        <button disabled={busy} className="mt-1 underline">Confirm receipt link</button></form>}</div>}{(row.category === "SUPPLIER_PAYMENT" || (row.allocations?.length ?? 0) > 0) && <InvoiceLinks row={row} statementId={statement.id} filingId={filingId} candidates={candidates} notes={notes} evidence={evidence} evidenceMutationsEnabled={evidenceMutationsEnabled} onEvidenceChanged={() => { void loadEvidence(); }} linksByPurchase={linksByPurchase} readOnly={readOnly} busy={busy} onAdd={(purchaseFilingId, purchaseId, amount) => allocate(statement.id, row.id, purchaseFilingId, purchaseId, amount)} onRemove={(id) => removeLink(statement.id, row.id, id)} />}</td></tr>;
           })}</tbody>
         </table></div>
       </div>)}
@@ -278,17 +315,3 @@ function CreditNoteHints({ purchase, notes }: { purchase: SrbPurchaseEntry; note
   })}</ul>{possibleNotes.length > 5 && <p>Showing the first 5 notes; review the others in their filing months.</p>}<p>Confirm the original invoice and effect using the source documents; duplicate invoice numbers may match. Other notes or periods may be missing.</p></div>;
 }
 
-function auditDescription(type: string, json: string): string {
-  let data: Record<string, unknown> = {};
-  try { data = JSON.parse(json) as Record<string, unknown>; } catch { /* retain event label only */ }
-  if (type === "SRB_BANK_EVIDENCE_REENCRYPTED") return "Supporting evidence security format updated";
-  if (type === "SRB_BANK_EVIDENCE_ADDED") return "Supporting evidence added (not verified)";
-  if (type === "SRB_BANK_EVIDENCE_REMOVED") return "Supporting evidence removed";
-  if (type === "SRB_BANK_STATEMENT_IMPORTED") return `Statement imported (${Number(data.rowCount) || 0} rows)`;
-  if (type === "SRB_BANK_STATEMENT_REMOVED") return `Statement removed (${Number(data.rowCount) || 0} rows, ${Number(data.linkCount) || 0} links)`;
-  if (type === "SRB_BANK_CLASSIFICATION_REVIEWED") return `Classification saved: ${typeof data.category === "string" && data.category in SRB_BANK_CATEGORIES ? SRB_BANK_CATEGORIES[data.category as SrbBankCategory] : "reviewed"}`;
-  const amount = typeof data.amountPaisa === "number" && Number.isSafeInteger(data.amountPaisa) ? ` · ${formatRupees(data.amountPaisa)}` : "";
-  if (type === "SRB_BANK_INVOICE_LINKED") return `Manual invoice link added${amount}`;
-  if (type === "SRB_BANK_INVOICE_UNLINKED") return `Manual invoice link removed${amount}`;
-  return "Bank review action";
-}

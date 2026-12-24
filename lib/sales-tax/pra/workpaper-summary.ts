@@ -3,7 +3,7 @@ import { calculatePraInvoiceArithmetic, samePraInvoiceAmount } from "./invoice-a
 
 /** Arithmetic on entered source figures only; never computes a PRA liability. */
 export type PraAmountSummary = { rowCount: number; entered: number; missing: number; amount: string };
-export type PraEntryWarning = { code: "MISSING_AMOUNT" | "POSSIBLE_DUPLICATE" | "OUTSIDE_PERIOD" | "INVOICE_TOTAL_DIFFERENCE" | "INVOICE_RATE_DIFFERENCE" | "UNCLASSIFIED" | "NO_EVIDENCE" | "WITHHOLDING_UNCONFIRMED"; message: string };
+export type PraEntryWarning = { invoiceId?: string; direction?: "SALES" | "PURCHASE"; code: "JURISDICTION" | "SUPPLIER" | "MISSING_AMOUNT" | "POSSIBLE_DUPLICATE" | "OUTSIDE_PERIOD" | "INVOICE_TOTAL_DIFFERENCE" | "INVOICE_RATE_DIFFERENCE" | "UNCLASSIFIED" | "NO_EVIDENCE" | "WITHHOLDING_UNCONFIRMED"; message: string };
 export type PraEntrySummary = {
   salesValue: PraAmountSummary; salesTax: PraAmountSummary;
   purchaseValue: PraAmountSummary; purchaseTax: PraAmountSummary;
@@ -34,6 +34,7 @@ export function summarizePraWorkpapers(items: readonly PraWorkpaper[], periodSta
   const numbers = new Set<string>();
   for (const item of items) {
     if (item.kind === "INVOICE") {
+      const firstWarning = warnings.length;
       const isSale = item.data.direction === "SALES";
       if (!isSale && item.data.direction !== "PURCHASE") continue; // Validation is enforced by the source action.
       const label = `${isSale ? "Sales" : "Purchase"} invoice ${item.data.number || "(unnumbered)"}`;
@@ -55,6 +56,28 @@ export function summarizePraWorkpapers(items: readonly PraWorkpaper[], periodSta
       }
       if (!item.data.treatment || item.data.treatment === "UNDETERMINED") warnings.push({ code: "UNCLASSIFIED", message: `${label}: tax treatment has not been recorded. Any user choice still requires independent verification.` });
       if (!item.evidenceId) warnings.push({ code: "NO_EVIDENCE", message: `${label}: no supporting file is linked; a link alone would not prove validity.` });
+      const {supplyOrigin, serviceUse, punjabResident, jurisdictionNote, returnGroup} = item.data;
+      const started = supplyOrigin || serviceUse || punjabResident || returnGroup === "EXPORT_SERVICE";
+      if (started && !(supplyOrigin && serviceUse && punjabResident)) {
+        warnings.push({code:"JURISDICTION", message: label + ": complete the supplying location, place of use and recipient residence."});
+      } else if (started && returnGroup === "EXPORT_SERVICE" && serviceUse !== "foreign") {
+        warnings.push({code:"JURISDICTION", message: label + ": check the export grouping against the recorded place of use."});
+      } else if (started && (supplyOrigin !== "punjab" || serviceUse !== "punjab" || punjabResident === "no") && !jurisdictionNote?.trim()) {
+        warnings.push({code:"JURISDICTION", message: label + ": record the basis for this cross-border or non-resident transaction in jurisdiction notes."});
+      }
+      if (!isSale) {
+        const flags = [
+          item.data.supplierAtl === "REPORTED_INACTIVE" && "supplier reported inactive",
+          item.data.utilityReview === "MISSING" && "utility evidence missing",
+          item.data.bankReview === "MISSING" && "banking evidence missing",
+          ["MISSING","UNPAID"].includes(item.data.supplierDeposit) && "supplier deposit needs review"
+        ].filter(Boolean);
+        if (flags.length) warnings.push({code:"SUPPLIER", message: label + ": " + flags.join(", ") + "."});
+      }
+      for (let i = firstWarning; i < warnings.length; i++) {
+        warnings[i].invoiceId = item.id;
+        warnings[i].direction = isSale ? "SALES" : "PURCHASE";
+      }
     } else if (item.kind === "WITHHOLDING") {
       const value = money(item.data.withheld);
       add(withheld, value);

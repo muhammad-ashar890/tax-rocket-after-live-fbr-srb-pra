@@ -35,7 +35,6 @@ import type { SrbEntryKind } from "@/lib/sales-tax/srb/state";
 import { cn } from "@/lib/utils";
 import { section73RowStatuses } from "@/lib/sales-tax/srb/section73-row-status";
 import { SrbEntryField as Field } from "./srb-entry-field";
-import { SrbBankIntelligence } from "./srb-bank-intelligence";
 import { SrbInvoiceExtractor } from "./srb-invoice-extractor";
 import type { SrbInvoiceExtractResult } from "@/lib/sales-tax/srb/invoice-extract";
 
@@ -734,7 +733,6 @@ export function SrbEntriesStep({
         description={heading.description}
       />
 
-      {kind === "PURCHASES" && <SrbBankIntelligence key={filingId} filingId={filingId} period={period} readOnly={readOnly} purchases={state.purchases} />}
 
       {rows.length === 0 && !open ? (
         <div className="space-y-3">

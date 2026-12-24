@@ -13,7 +13,7 @@ const { PRA_WIZARD_STEPS, praWizardStepIndex } = mod.exports;
 const ids = PRA_WIZARD_STEPS.map((item) => item.id);
 assert.equal(new Set(ids).size, ids.length, 'step IDs must be unique');
 assert.deepEqual(ids, ['business','authorities','month','setupReview','sales','purchases','checks','bankEvidence','figures','returnReview','handoff']);
-assert.deepEqual(PRA_WIZARD_STEPS.map((item) => item.label), ['Business details','Authorities','Return month','Review','Sales invoices','Purchase invoices','Check problems','Bank verification & evidence','Your figures','Review return','PRA Connect']);
+assert.deepEqual(PRA_WIZARD_STEPS.map((item) => item.label), ['Business details','Authorities','Return month','Review','Sales invoices','Purchase invoices','Check problems','Bank Intelligence','Your figures','Review return','PRA Connect']);
 ids.forEach((id, index) => assert.equal(praWizardStepIndex(id), index));
 assert.throws(() => praWizardStepIndex('not-a-step'), /Unknown PRA wizard step/);
 console.log('PRA wizard foundation: unique step IDs, expected labels/order and fail-closed lookup PASS');

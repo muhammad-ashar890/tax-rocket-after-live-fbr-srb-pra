@@ -7,6 +7,7 @@ const originalLoad = Module._load;
 let geminiMode = "ok";
 let stored = null;
 const audit = [];
+const sale = {id:"sale1",docType:"SI",docNo:"SALE-1",valueExclTax:15000,salesTax:0};
 let purchases = [
   { id: "p1", docType: "PI", docNo: "INV-001", docDate: "2026-09-01", supplierNtn: "123", supplierName: "Supplier One", valueExclTax: 5000000, salesTax: 500000, stWithheldAsAgent: 100000 },
   { id: "p2", docType: "PI", docNo: "INV-002", docDate: "2026-09-01", supplierNtn: "456", supplierName: "Supplier Two", valueExclTax: 3500000, salesTax: 500000, stWithheldAsAgent: 0 },
@@ -21,7 +22,7 @@ const prisma = {
   salesTaxFiling: { findFirst: async ({ where }) => where.id === filing.id && where.userId === owner && where.authority === authority && (!where.status || where.status === status) ? { ...filing, status } : null },
   salesTaxUpload: {
     findMany: async () => stored ? [{ filingId: "filing1", filing: {periodYear:2026, periodMonth:9}, grid: structuredClone(stored.grid) }] : [],
-    findUnique: async ({ where }) => where.filingId_kind.kind === "SRB_PURCHASES" ? { grid: structuredClone(purchases) } : stored && { grid: structuredClone(stored.grid) },
+    findUnique: async ({ where }) => where.filingId_kind.kind === "SRB_SALES" ? {grid:[sale]} : where.filingId_kind.kind === "SRB_PURCHASES" ? { grid: structuredClone(purchases) } : stored && { grid: structuredClone(stored.grid) },
     upsert: async ({ create, update }) => { stored = stored ? { ...stored, ...update } : { ...create }; },
     update: async ({ data }) => { stored = { ...stored, ...data }; },
   },
@@ -89,7 +90,9 @@ function form(csv, name = "test.csv") {
   const bombResult = await actions.uploadSrbBankIntelligenceAction(form(bomb, 'bomb.xlsx'));
   assert.equal(bombResult.success, false); assert.match(bombResult.error, /workbook safety limits/);
   assert.equal(stored, null, 'rejected workbook does not mutate stored rows');
-  const normalImport = await actions.uploadSrbBankIntelligenceAction(form(normalWorkbook, 'normal.xlsx'));
+  const statementOnly = form(normalWorkbook, 'normal.xlsx');
+  statementOnly.delete('bankName'); statementOnly.delete('accountLabel');
+  const normalImport = await actions.uploadSrbBankIntelligenceAction(statementOnly);
   assert.equal(normalImport.success, true, normalImport.error);
   assert.equal(normalImport.statements[0].rows.length, 1);
   assert.equal((await actions.deleteSrbBankStatementAction('filing1', normalImport.statements[0].id)).success, true);
@@ -200,5 +203,22 @@ function form(csv, name = "test.csv") {
   const deniedEvidenceDelete = await actions.deleteSrbBankEvidenceAction("filing1", "evidence-id");
   assert.equal(deniedEvidenceDelete.success, false); assert.match(deniedEvidenceDelete.error, /temporarily paused/);
   if (priorRolloutFlag === undefined) delete process.env.SRB_STATUS_EVIDENCE_ENABLED; else process.env.SRB_STATUS_EVIDENCE_ENABLED = priorRolloutFlag;
+  const receiptImport = await actions.uploadSrbBankIntelligenceAction(form("Date,Description,Debit,Credit,Reference\n2026-09-04,Customer receipt SALE-1,,100,R1\n2026-09-05,Customer receipt SALE-1,,100,R2"));
+  assert.equal(receiptImport.success,true,receiptImport.error);
+  const st = receiptImport.statements[0];
+  const snap = bank.srbSaleSnapshot(sale);
+  for (const r of st.rows) await actions.reviewSrbBankRowAction("filing1",st.id,r.id,"CUSTOMER_RECEIPT");
+  const link = (i,id,token) => actions.saveSrbReceiptLinkAction("filing1",st.id,st.rows[i].id,id,token);
+  assert.equal((await link(0,sale.id,"stale")).success,false);
+  assert.equal((await link(0,sale.id,snap)).statements[0].rows[0].receiptLinks[0].amountPaisa,10000);
+  assert.equal((await link(1,sale.id,snap)).success,false);
+  assert.equal((await link(0,null,snap)).success,true);
+  assert.equal((await link(1,sale.id,snap)).success,true);
+  const otherSale={...sale,id:"sale2",docNo:"S2"};
+  await link(1,null,snap);
+  assert.equal((await actions.saveSrbReceiptLinkAction("filing1",st.id,st.rows[0].id,sale.id,snap,"40")).success,true);
+  Object.assign(sale,otherSale);
+  const split=await actions.saveSrbReceiptLinkAction("filing1",st.id,st.rows[0].id,sale.id,bank.srbSaleSnapshot(sale),"60");
+  assert.deepEqual(split.statements[0].rows[0].receiptLinks.map(l=>l.amountPaisa),[4000,6000]);
   console.log("SRB Bank Intelligence offline checks passed (synthetic, fake DB).");
 })().catch((e) => { console.error(e); process.exitCode = 1; });

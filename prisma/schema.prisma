@@ -830,6 +830,8 @@ model PraPreparationDraft {
 }
 
 model PraPreparationBankStatement {
+  bankName String?
+  accountLabel String?
   id      String @id @default(cuid())
   userId  String
   user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -851,6 +853,7 @@ model PraPreparationBankStatement {
 }
 
 model PraPreparationBankTransaction {
+  allocations PraBankAllocation[]
   id          String @id @default(cuid())
   userId      String
   user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -880,6 +883,7 @@ model PraPreparationBankTransaction {
 }
 
 model PraPreparationEvidence {
+  allocations PraBankAllocation[]
   id      String @id @default(cuid())
   userId  String
   user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -926,6 +930,7 @@ model PraPreparationEvidenceLink {
 
 // Manual PRA workpapers, separate from returns and tax calculations.
 model PraPreparationWorkpaper {
+  bankAllocations PraBankAllocation[]
   id         String @id @default(cuid())
   draftId    String
   draft      PraPreparationDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
@@ -940,6 +945,22 @@ model PraPreparationWorkpaper {
 
   @@index([draftId, createdAt])
   @@index([evidenceId])
+}
+
+model PraBankAllocation {
+  evidenceId String?
+  invoiceRevision Int?
+  evidence PraPreparationEvidence? @relation(fields:[evidenceId], references:[id], onDelete:SetNull)
+  @@index([evidenceId])
+  transactionId String
+  workpaperId   String
+  amountPaisa   BigInt
+  createdAt     DateTime @default(now())
+  transaction   PraPreparationBankTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  workpaper     PraPreparationWorkpaper @relation(fields: [workpaperId], references: [id], onDelete: Cascade)
+
+  @@id([transactionId, workpaperId])
+  @@index([workpaperId])
 }
 
 // An invoice file the user uploaded for one month: the official sales (DSI) or

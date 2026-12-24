@@ -38,8 +38,8 @@ const actions = require('../app/actions/sales-tax-pra-return.ts');
 // (a) the flag is gone, and the tax/payment constants were left alone
 assert.equal(rollout.PRA_MONTHLY_RETURN_ENABLED, undefined, 'PRA_MONTHLY_RETURN_ENABLED must be removed, not flipped');
 assert.equal(rollout.PRA_PREPARATION_WORKSPACE_ENABLED, true);
-assert.equal(rollout.PRA_TAX_RULES_ENABLED, false, 'tax rules must stay disabled');
-assert.equal(rollout.PRA_RETURN_CALCULATION_ENABLED, false, 'return calculation must stay disabled');
+assert.equal(Object.hasOwn(rollout, 'PRA_TAX_RULES_ENABLED'), false);
+assert.equal(Object.hasOwn(rollout, 'PRA_RETURN_CALCULATION_ENABLED'), false);
 assert.equal(rollout.PRA_PAYMENT_ENABLED, false, 'payment must stay disabled');
 
 // (b) PRA is a normal enabled authority with no flag behind it

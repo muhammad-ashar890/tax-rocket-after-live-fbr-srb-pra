@@ -520,7 +520,7 @@ export function SrbConnectStep({
     return (
       <div className="flex items-center gap-2 rounded-xl border bg-card p-6 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Getting your {stepNumber === 10 ? "SRB return" : "return"} ready for e.srb.gos.pk...
+        Getting your SRB return ready for e.srb.gos.pk...
       </div>
     );
   }

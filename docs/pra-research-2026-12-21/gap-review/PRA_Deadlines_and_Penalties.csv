@@ -1,0 +1,15 @@
+obligation,due,authority,grade,quotation_or_note,implementation
+Monthly tax payment (where due date prescribed as 15th),15th of month following tax period,Filing Rules 2012 r.11(2),C,Compilation printed p.281: 'tax due shall be deposited by the 15th',Conditional rule text; confirm prescribed due date + extensions per period (G)
+Monthly return filing (same cases),18th of same month,Filing Rules 2012 r.11(2),C,...and return may be submitted by 18th,Annexures filed as part of return; no separate Annex-C date found in rules text (F)
+Withholding deposit — registered agent,Earliest of: prescribed due date in month after claim period / payment date / within 4 months of invoice,WH Rules r.8(2)(a),C,Compilation printed p.413,
+Withholding deposit — FBR-registered (not PRA),Earliest of 15th after FBR claim period / payment date / 4 months from invoice,WH Rules r.8(2)(b),C,,
+Withholding deposit — other agents,"15th of following SECOND month after invoice month, or payment date, whichever earlier",WH Rules r.8(2)(c),C,,Govt-channel mechanics r.8(1): 15th of following month (AGP/AG Punjab/DAO/MAG)
+Withholding statement Form-A / PST-04,Registered agent: PST-04 with return. Govt DDOs: Form-A by 15th following month. Only-WH: statement treated as return s.35(1A) incl. nil per portal docs (B-hist),WH Rules r.9; PSTSA s.35(1A); Iris FAQ,C/B,r.9(6) revision without permission if differential paid,Nil-statement current-portal behaviour = G
+Digital collecting agent deposit + statement,By 10th of following month,/816/26 paras 2-3 (original),C/F,Original text verified; substituted version deadline unverified,Operative version F
+Revised return,"Within 120 days of filing, after prior Commissioner permission (subject to rules); pay differential + surcharge",PSTSA s.35(6); Filing Rules rr.13-14,C/E,Filing r.13 allows without-permission revision where payment results (conflict flagged),E: reconciling reading needed (r.13 vs s.35(6)). Config per case.
+Late return penalty Sr.2,"Rs.10,000; +Rs.200/day if not filed within 15 days of due date",PSTSA s.48 Table Sr.2,C,Compilation printed pp.134-135,CORRECTED: prior claim Rs.500/day was wrong (500/day is Sr.3 proviso)
+Late deposit penalty Sr.3,"Rs.10,000 or 5% of tax payable, higher; proviso: paid within 10 days of due date => Rs.500/day; (c) first-time miscalculation: no penalty",PSTSA s.48 Table Sr.3,C,Printed pp.135-136,
+Default surcharge,Inter-bank rate +3% p.a. on tax due (fraud 2%/month); from 16th day following due date to day before payment; excludes penalty,PSTSA s.49,C,Printed p.152,'KIBOR' is secondary gloss; statute says inter-bank rate. Rate fixing date/source = config (F)
+Records retention,6 years from end of financial year for periods after 1 Jul 2022 (s.32 as amended 2022),PSTSA s.32; Finance Act 2022 s.4(e),C,jusnrem 2022 s.4(e),
+Quarterly/annual returns,Authority may require by Gazette notification instead of monthly s.35(2),PSTSA s.35(2),C,,No such class list verified here (F)
+Holiday/weekend shifts,No general rule located in compilation extracts,—,F,—,Do NOT assume next-working-day shift; configuration + per-period notifications (G)

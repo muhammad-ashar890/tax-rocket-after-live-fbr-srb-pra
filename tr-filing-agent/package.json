@@ -27,6 +27,7 @@
     "files": [
       "main.js",
       "launch-flow.js",
+      "pra-portal-window.js",
       "branding.js",
       "iris-navigation.js",
       "iris-row-filler.js",

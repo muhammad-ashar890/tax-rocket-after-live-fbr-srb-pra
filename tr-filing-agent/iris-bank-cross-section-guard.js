@@ -31,9 +31,20 @@ const SETTLE_ATTEMPTS=6;
 const SETTLE_DELAY_MS=250;
 const MIN_PAINTED_ROWS=2;
 
-// Do not persist bank-guard diagnostics during normal FBR operation.
-// Guard decisions and safety checks remain unchanged.
-function diag() {}
+// Diagnostics go to the Electron terminal AND to a file the operator can attach.
+// Nothing here touches the IRIS page.
+const nodeFs=require('fs'),nodeOs=require('os'),nodePath=require('path');
+function diag(event,payload){
+ if(process.env.TAXROCKET_AGENT_DEBUG_ARTIFACTS!=='1')return;
+ const line=`[bank-guard ${PATCH_TAG}] ${event} ${JSON.stringify(payload)}`;
+ try{console.log(line);}catch{}
+ try{
+  const dir=nodePath.join(nodeOs.homedir(),'TaxRocketAgentLogs');
+  nodeFs.mkdirSync(dir,{recursive:true});
+  nodeFs.appendFileSync(nodePath.join(dir,'bank-guard-diagnostic.log'),`${new Date().toISOString()} ${line}\n`);
+ }catch{}
+}
+
 
 /**
  * Runs INSIDE the IRIS page (stringified into executeJavaScript). Reports

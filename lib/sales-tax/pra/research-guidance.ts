@@ -13,7 +13,7 @@ export type PraResearchTopic = {
   sourceUrl?: string;
 };
 
-export const PRA_RESEARCH_CHECKED_ON = "2026-12-05";
+export const PRA_RESEARCH_CHECKED_ON = "2026-12-21";
 export const PRA_RESEARCH_TOPICS: readonly PraResearchTopic[] = [
   {
     id: "classification",
@@ -36,6 +36,20 @@ export const PRA_RESEARCH_TOPICS: readonly PraResearchTopic[] = [
     review: "Review valid invoice, taxable use, supplier status, time limits, mixed-use apportionment, exceptions and capital-input treatment. Do not automatically subtract all purchases or assume how the cap and instalments interact.",
     source: "User-supplied Punjab Finance Act 2026 text, section 5(d)–(e), PDF p. 3; compilation sections 16–16CC and Adjustment Rules. Official link supplied by user; later changes and cap interaction require verification.",
     sourceUrl: "https://punjablaws.punjab.gov.pk/uploads/articles/52-of-2026-the-punjab-finance-bill-2026-2-pdf.pdf",
+  },
+  {
+    id: "credit-timing",
+    title: "Missed claims and unused input",
+    reference: "A missed claim and unused input have different timelines. The reproduced Adjustment Rules describe four succeeding tax periods with Commissioner intimation for a missed claim, and a separate four-month period for unused input followed by audit confirmation.",
+    review: "Check the original invoice, claim period and audit evidence separately. Do not combine these windows into an automatic expiry date or assume a right to carry forward a capital instalment.",
+    source: "2026-27 legal compilation, Adjustment Rules 2(3) and 7(2), PDF p. 294 and printed p. 299. Confirm current amendments.",
+  },
+  {
+    id: "advertising-credit",
+    title: "Advertising services and withholding",
+    reference: "The reproduced Withholding Rule 13(2) restricts adjustment or credit for registered persons where tax on advertising services was withheld and paid.",
+    review: "Check the service and payment evidence before including any credit. A certificate alone does not settle this question.",
+    source: "2026-27 legal compilation, Withholding Rule 13(2), PDF p. 414. Check current applicability.",
   },
   {
     id: "withholding",
@@ -63,7 +77,7 @@ export const PRA_RESEARCH_TOPICS: readonly PraResearchTopic[] = [
   {
     id: "nil-revision",
     title: "Nil return, revision and filing proof",
-    reference: "PRA's 2024 FAQ describes a nil-return workflow even where no services are provided. The compilation distinguishes some revisions that do not require prior permission from others that do.",
+    reference: "PRA's 2024 FAQ describes a nil-return workflow. Reproduced section 35(6) describes 120 days from filing and prior Commissioner permission. Check the apparent conflict with Filing Rule 13 before revising.",
     review: "Check current portal steps and case-specific revision rules. Local review or a PSID is not a submitted return; retain actual submission acknowledgement and payment evidence separately.",
     source: "Official PRA 2024 FAQ Q39–48; user-supplied 2026–27 compilation, Filing Rules 13–14, PDF p. 280. Current portal and later changes unverified.",
     sourceUrl: "https://e.pra.punjab.gov.pk/templates/PRA_Iris_Sales_Tax_Return_FAQs.pdf",

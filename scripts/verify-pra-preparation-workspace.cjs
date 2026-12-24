@@ -26,8 +26,8 @@ function loadTypeScriptModule(relativePath) {
 
 const rollout = loadTypeScriptModule("lib/sales-tax/pra/rollout.ts");
 assert.equal(rollout.PRA_PREPARATION_WORKSPACE_ENABLED, true);
-assert.equal(rollout.PRA_TAX_RULES_ENABLED, false);
-assert.equal(rollout.PRA_RETURN_CALCULATION_ENABLED, false);
+assert.equal(Object.hasOwn(rollout, 'PRA_TAX_RULES_ENABLED'), false);
+assert.equal(Object.hasOwn(rollout, 'PRA_RETURN_CALCULATION_ENABLED'), false);
 assert.equal("PRA_PORTAL_SUBMISSION_ENABLED" in rollout, false);
 assert.equal(rollout.PRA_PAYMENT_ENABLED, false);
 

@@ -33,12 +33,15 @@ export type PraPreparationBankTransactionInfo = {
   debitText: string | null;
   creditText: string | null;
   category: string;
+  allocationCount?: number;
   reviewNote: string | null;
   reviewedAt: string | null;
   evidenceLinks: PraPreparationEvidenceLinkInfo[];
 };
 
 export type PraPreparationBankStatementInfo = {
+  bankName?: string | null;
+  accountLabel?: string | null;
   id: string;
   fileName: string;
   sha256: string;

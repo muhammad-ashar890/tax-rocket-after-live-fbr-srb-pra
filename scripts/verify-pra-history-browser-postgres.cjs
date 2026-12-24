@@ -11,7 +11,16 @@ process.env.DATABASE_URL=url;const db=new PrismaClient(),origin='http://127.0.0.
  browser=await chromium.launch({executablePath:process.env.PRA_TEST_CHROMIUM||'/opt/playwright/browsers/chromium_headless_shell-1247/chrome-headless-shell-linux64/chrome-headless-shell',headless:true,args:['--no-sandbox']});
  const context=await browser.newContext({viewport:process.env.PRA_TEST_MOBILE==='true'?{width:390,height:844}:{width:1280,height:800}});
  const token=await encode({secret,token:{email:user.email,name:user.name,sub:user.id}});await context.addCookies([{name:'next-auth.session-token',value:token,url:origin}]);
- const page=await context.newPage();page.setDefaultTimeout(30000);await page.goto(`${origin}/tax/sales-tax`,{waitUntil:'networkidle'});
+ // Keep a bounded, synthetic-only traversal timeline for diagnosing rapid
+ // back/forward failures. Do not delay navigation or change the guard.
+ await context.addInitScript(() => {
+  const events=[]; window.__praHistoryTrace=events;
+  const record=(type, extra={})=>{events.push({type,path:location.pathname,time:Math.round(performance.now()),...extra});if(events.length>100)events.shift()};
+  addEventListener('popstate',e=>record('popstate',{nextEntry:Boolean(e.state?.__NA)}));
+  addEventListener('pageshow',e=>record('pageshow',{persisted:e.persisted}));
+  if(window.navigation)window.navigation.addEventListener('navigate',e=>record('navigate',{navigationType:e.navigationType,cancelable:e.cancelable,destinationPath:(()=>{try{return new URL(e.destination.url).pathname}catch{return null}})()}));
+ });
+ const page=await context.newPage();const browserErrors=[];page.on('pageerror',e=>browserErrors.push({url:page.url(),message:e.message}));page.setDefaultTimeout(30000);await page.goto(`${origin}/tax/sales-tax`,{waitUntil:'networkidle'});
  await page.locator('article').filter({hasText:'PRA (Punjab)'}).getByRole('link',{name:'Open'}).click();const salesStep=page.locator('[data-pra-invoice-step="SALES"]');await salesStep.waitFor();
  await page.getByRole('button',{name:'Add a sales invoice'}).click();await salesStep.locator('[data-pra-invoice-form]').waitFor();
  const field=page.getByLabel('Invoice number',{exact:false}).first();await field.fill('UNSAVED-HISTORY-CHECK');let dialogs=0,accept=false;page.on('dialog',async d=>{dialogs++;if(accept)await d.accept();else await d.dismiss()});
@@ -29,7 +38,7 @@ process.env.DATABASE_URL=url;const db=new PrismaClient(),origin='http://127.0.0.
  assert.equal(await salesStep.locator('[data-pra-invoice-form]').count(),0,'a completed save closes the form');
  await page.getByRole('button',{name:'Add a sales invoice'}).click();
  await field.fill('INTENTIONALLY-DISCARDED');await page.goBack({waitUntil:'domcontentloaded',timeout:5000}).catch(()=>{});await page.waitForURL(`${origin}/tax/sales-tax`);assert.equal(dialogs,before+1);
- await page.goForward({waitUntil:'domcontentloaded',timeout:5000});await salesStep.waitFor();await salesStep.getByRole('button',{name:'Change UNSAVED-HISTORY-CHECK'}).waitFor();
+ await page.goForward({waitUntil:'domcontentloaded',timeout:5000});try {await salesStep.waitFor();await salesStep.getByRole('button',{name:'Change UNSAVED-HISTORY-CHECK'}).waitFor();} catch(e) {const body=await page.locator('body').innerText({timeout:2000}).catch(()=>'<body unavailable>');const step=await salesStep.innerText({timeout:2000}).catch(()=>'<sales step disappeared>');const draft=await db.praPreparationDraft.findFirst({where:{salesTaxFilingId:filing.id}});const count=draft?await db.praPreparationWorkpaper.count({where:{draftId:draft.id}}):null;const historyTrace=await page.evaluate(()=>window.__praHistoryTrace||[]).catch(()=>[]);console.error('Forward diagnostic:',JSON.stringify({url:page.url(),body:body.slice(0,1200),step:step.slice(0,1200),savedCount:count,browserErrors,historyTrace}));throw e;}
  // Next may restore transient React state from its router cache on forward;
  // the saved workpaper must remain available, without treating the form as saved.
  // Hold the setup profile/start request and try browser Back and Cancel.

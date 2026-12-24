@@ -10,6 +10,17 @@ function load(relative, replacements = {}) { const f = path.join(rootDir, relati
 const work = load('lib/sales-tax/pra/workpapers.ts');
 const sheet = load('lib/sales-tax/pra/invoice-sheet.ts', { './workpapers': work });
 const HEADERS = sheet.PRA_INVOICE_SHEET_HEADERS;
+// Advisory repeated-number detection must not conflate sales/purchases, mutate
+// input, assume same-number means the same supplier, or miss unreadable records.
+{
+ const existing=[{schemaVersion:3,data:{direction:'SALES',number:' INV-1 '}},{schemaVersion:3,data:{direction:'PURCHASE',number:'P-1'}}];
+ const incoming=[{number:'inv-1'},{number:' INV-1 '},{number:'P-1'}]; const before=JSON.stringify({existing,incoming});
+ const warnings=sheet.praInvoiceImportRepeatWarnings('SALES',incoming,existing);
+ assert.equal(warnings.length,2);assert.match(warnings.join(' '),/2 imported invoice row\(s\) have a number already saved/);assert.match(warnings.join(' '),/repeat a number within this file/);assert.match(warnings.join(' '),/not a confirmed duplicate/);
+ assert.equal(JSON.stringify({existing,incoming}),before);assert.deepEqual(sheet.praInvoiceImportRepeatWarnings('PURCHASE',[{number:'INV-1'}],existing),[]);
+ assert.match(sheet.praInvoiceImportRepeatWarnings('SALES',[],[{schemaVersion:99,data:{direction:'SALES',number:'X'}}]).join(' '),/could not be compared/);
+}
+
 const bytesOf = (text) => new TextEncoder().encode(text);
 
 assert.equal(HEADERS.length, 17, 'every invoice workpaper field except direction becomes a column');

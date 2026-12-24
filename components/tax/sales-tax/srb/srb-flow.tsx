@@ -38,6 +38,7 @@ import {
   SalesTaxTraceButton,
   type ClientTracePayload,
 } from "../trace-drawer";
+import { SrbBankIntelligence } from "./srb-bank-intelligence";
 import { SrbEntriesStep } from "./srb-entries";
 import { SrbFiguresStep } from "./srb-figures-step";
 import { SrbConnectStep } from "./srb-connect-step";
@@ -59,12 +60,14 @@ const LINE_STEPS = [
   "Sales invoices",
   "Purchase invoices",
   "Check problems",
+  "Bank Intelligence",
 ] as const;
 const FINAL_STEPS = ["Your figures", "Review return"] as const;
 const SRB_CONNECT_STEPS = ["SRB Connect"] as const;
 const SALES_STEP = SETUP_STEPS.length;
 const PURCHASES_STEP = SALES_STEP + 1;
 const CHECK_STEP = SALES_STEP + 2;
+const BANK_STEP = CHECK_STEP + 1;
 const FIGURES_STEP = SETUP_STEPS.length + LINE_STEPS.length;
 const APPROVE_STEP = FIGURES_STEP + 1;
 const SRB_CONNECT_STEP = APPROVE_STEP + 1;
@@ -101,6 +104,7 @@ export function SrbFlow({
   };
   const [state, setState] = useState<SrbMonthState>(data.state);
   const [step, setStep] = useState(() => resumeStep(data.state, alreadyStarted));
+  const [bankBlock, setBankBlock] = useState<string | null>("Open Bank Intelligence and review this month before continuing.");
   const [furthest, setFurthest] = useState(() => furthestReachedStep(data.state));
   const [traceEntries, setTraceEntries] = useState<SalesTaxTraceEntry[]>([]);
   const recordTrace = useCallback((payload: ClientTracePayload) => {
@@ -206,10 +210,19 @@ export function SrbFlow({
   const profileScopedPaymentDateApplied = appliedDueDateNotices.some((notice) => notice.target === "payment");
 
   const allSteps = [...SETUP_STEPS, ...LINE_STEPS, ...FINAL_STEPS, ...SRB_CONNECT_STEPS];
+  let progressLimit = furthest;
+  if (!isSubmitted) {
+    if (!state.sales.length && !nilConfirmed.SALES) progressLimit = Math.min(progressLimit, SALES_STEP);
+    if (!state.purchases.length && !nilConfirmed.PURCHASES) progressLimit = Math.min(progressLimit, PURCHASES_STEP);
+    if (lineStepBlockers) progressLimit = Math.min(progressLimit, CHECK_STEP);
+    if (entryDirty || (step === BANK_STEP && bankBlock)) progressLimit = Math.min(progressLimit, step);
+    if (!approvedNow) progressLimit = Math.min(progressLimit, APPROVE_STEP);
+  }
   const railItems: StepsRailItem[] = allSteps.map((label, index) => ({
     label,
     current: index === step,
-    completed: index !== step && index < Math.max(step, furthest),
+    canNavigate: !submitting && index !== step,
+    completed: index !== step && index < progressLimit,
   }));
 
   const summaryRows = [
@@ -280,6 +293,10 @@ export function SrbFlow({
       }
       return null;
     }
+    if (from === BANK_STEP && !isSubmitted) {
+      if (step < BANK_STEP) return "Open Bank Intelligence and review this month before continuing.";
+      return bankBlock;
+    }
     if (from === CHECK_STEP && lineStepBlockers > 0) {
       return `${lineStepBlockers} problem${lineStepBlockers === 1 ? "" : "s"} still to fix. Go back, correct the lines, and come back here.`;
     }
@@ -319,7 +336,7 @@ export function SrbFlow({
     }
     if (step === CHECK_STEP) {
       if (mustFix > 0 && lineStepBlockers === 0 && importReviewPending)
-        return ["Review the Annex B import amounts on the next step, Your figures."];
+        return ["Review the Annex B import amounts in Your figures."];
       if (mustFix > 0)
         return [
           `${mustFix} to fix${toCheck > 0 ? ` and ${toCheck} to check` : ""}. Go back and correct the lines.`,
@@ -334,6 +351,7 @@ export function SrbFlow({
       return [
         "Fill in what applies to you, then continue to see your worksheet.",
       ];
+    if (step === BANK_STEP) return bankBlock && !isSubmitted ? [bankBlock] : [];
     if (step === SRB_CONNECT_STEP) return [];
     if (!state.review.canEstimate)
       return [
@@ -540,41 +558,22 @@ export function SrbFlow({
           <StepHeading
             eyebrow={`Step ${step + 1}`}
             title={SETUP_STEPS[step]}
-            description="Your SRB return is already created. Business details, authority, and return month are fixed for this filing."
+            description="These details are fixed for this return."
           />
           <dl className="divide-y rounded-xl border bg-card">
-            <div className="flex items-start justify-between gap-4 px-4 py-3 text-sm">
-              <dt className="text-muted-foreground">Business</dt>
-              <dd className="text-right font-medium text-foreground">
-                {data.profile.businessName}
-              </dd>
-            </div>
-            <div className="flex items-start justify-between gap-4 px-4 py-3 text-sm">
-              <dt className="text-muted-foreground">STRN</dt>
-              <dd className="text-right font-medium text-foreground">
-                {data.profile.registrationNo}
-              </dd>
-            </div>
-            <div className="flex items-start justify-between gap-4 px-4 py-3 text-sm">
-              <dt className="text-muted-foreground">Authority</dt>
-              <dd className="text-right font-medium text-foreground">
-                {getAuthorityName("SRB")}
-              </dd>
-            </div>
-            <div className="flex items-start justify-between gap-4 px-4 py-3 text-sm">
-              <dt className="text-muted-foreground">Return month</dt>
-              <dd className="text-right font-medium text-foreground">
-                {formatPeriod(period)}
-              </dd>
-            </div>
+            {[
+              { label: "Business", value: data.profile.businessName, setupStep: 0 },
+              { label: "STRN", value: data.profile.registrationNo, setupStep: 0 },
+              { label: "Authority", value: getAuthorityName("SRB"), setupStep: 1 },
+              { label: "Return month", value: formatPeriod(period), setupStep: 2 },
+            ].filter(row => step === SALES_STEP - 1 || row.setupStep === step).map(row => (
+              <div key={row.label} className="flex items-start justify-between gap-4 px-4 py-3 text-sm">
+                <dt className="text-muted-foreground">{row.label}</dt>
+                <dd className="text-right font-medium text-foreground">{row.value}</dd>
+              </div>
+            ))}
           </dl>
-          <p className="rounded-xl border border-amanah/20 bg-amanah/5 p-3 text-sm text-foreground">
-            Click Continue below to return to your SRB invoices, or start a{" "}
-            <Link href="/tax/sales-tax/new" className="font-medium underline">
-              New return
-            </Link>{" "}
-            for another month or authority.
-          </p>
+          <Link href="/tax/sales-tax/new" className="text-sm underline">Start a return for another month or authority</Link>
         </div>
       );
     }
@@ -588,7 +587,11 @@ export function SrbFlow({
           kind={kind}
           period={period}
           state={state}
-          onState={setState}
+          onState={(next) => {
+            setNilConfirmed(previous => ({ ...previous, [kind]: false }));
+            setFurthest(previous => Math.min(previous, step));
+            setState(next);
+          }}
           onError={setActionError}
           onDirtyChange={onEntryDirty}
           nilConfirmed={nilConfirmed[kind]}
@@ -601,6 +604,9 @@ export function SrbFlow({
     }
     if (step === CHECK_STEP)
       return <SrbCheckStep stepNumber={step + 1} state={state} />;
+    if (step === BANK_STEP) {
+      return <SrbBankIntelligence sales={state.sales} onBlockChange={setBankBlock} key={filingId} filingId={filingId} period={period} readOnly={isSubmitted} purchases={state.purchases} />;
+    }
     if (step === FIGURES_STEP) {
       const rule22Preview = computeSrbReturn({
         period,
@@ -616,6 +622,7 @@ export function SrbFlow({
           showRequiredErrors={figuresTouched}
           onChange={(next) => {
             if (isSubmitted) return;
+            setFurthest(previous => Math.min(previous, FIGURES_STEP));
             setFiguresForm(next);
             if (actionError) setActionError(null);
           }}
@@ -662,9 +669,6 @@ export function SrbFlow({
           <TaxRocketLogo showWordmark={false} />
           <div>
             <h1 className="text-lg font-semibold text-foreground">{title}</h1>
-            <p className="text-xs text-muted-foreground">
-              One simple question at a time.
-            </p>
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -687,11 +691,15 @@ export function SrbFlow({
         showRail
         railItems={railItems}
         summaryRows={summaryRows}
-        blockers={blockersFor()}
+        blockers={actionError ? [actionError] : blockersFor()}
         noBlockersMessage="No app checklist blockers. Live e-SRB checks may still need review."
         onRailItemClick={(index) => {
           setActionError(null);
-          if (index >= FIGURES_STEP && index > furthest) return;
+          if (index === step + 1 && step < APPROVE_STEP) { goNext(); return; }
+          if (index > step && index > Math.max(step + 1, progressLimit)) {
+            setActionError("Open " + allSteps[Math.max(step, progressLimit)] + " and complete it before opening " + allSteps[index] + ".");
+            return;
+          }
           if (index === SRB_CONNECT_STEP && !approvedNow && !isSubmitted) {
             setActionError("Approve the return first to open SRB Connect.");
             return;
@@ -707,8 +715,7 @@ export function SrbFlow({
             step: index,
             data: { trigger: "rail_click", fromStep: step, toStep: index },
           });
-          setStep(index);
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          moveTo(index);
           if (index === APPROVE_STEP) void refresh();
         }}
       >
@@ -732,26 +739,24 @@ export function SrbFlow({
         {alreadyStarted && step >= SALES_STEP && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amanah/20 bg-amanah/5 p-3 text-sm text-foreground">
             <span>
-              You had already started{" "}
-              <span className="font-medium">{formatPeriod(period)}</span> for{" "}
-              <span className="font-medium">{data.profile.businessName}</span>,
-              so we opened that existing draft here instead of creating a second
-              one.
+              Existing draft opened for {data.profile.businessName} ? {formatPeriod(period)}.
             </span>
-            {furthest > step && (
+            {progressLimit > step && (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 className="h-7 bg-background text-xs"
                 onClick={() => {
-                  const target = Math.min(furthest, APPROVE_STEP);
+                  const target = Math.min(progressLimit, APPROVE_STEP);
+                  const reason = moveBlock(target);
+                  if (reason) { setActionError(reason); return; }
                   setStep(target);
                   window.scrollTo({ top: 0, behavior: "smooth" });
                   if (target === APPROVE_STEP) void refresh();
                 }}
               >
-                Jump to {allSteps[Math.min(furthest, APPROVE_STEP)]}
+                Jump to {allSteps[Math.min(progressLimit, APPROVE_STEP)]}
               </Button>
             )}
           </div>

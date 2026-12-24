@@ -12,7 +12,8 @@ import { authOptions } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export default async function SalesTaxPage({ searchParams }: { searchParams?: { praOffset?: string | string[] } }) {
+export default async function SalesTaxPage({ searchParams: query }: { searchParams?: Promise<{ praOffset?: string | string[] }> }) {
+  const searchParams = await query;
   const session = await getServerSession(authOptions);
   if (!session?.user?.email) redirect("/login");
 

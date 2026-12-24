@@ -591,6 +591,13 @@ export async function deleteSalesTaxMonthAction(filingId: string) {
         });
         if (!current) return "This month was not found.";
         if (current.status !== STATUS_DRAFT) return "Only a draft month can be deleted.";
+        const linked = await tx.praBankAllocation.findFirst({
+          where: { OR: [
+            { transaction: { draft: { salesTaxFilingId: current.id } } },
+            { workpaper: { draft: { salesTaxFilingId: current.id } } },
+          ] }, select: { transactionId: true },
+        });
+        if (linked) return "Remove bank payment splits involving this month before deleting it.";
         // The foreign key detaches the preparation draft; workpapers, evidence
         // and the capital ledger remain in place, not cascade-deleted.
         await tx.salesTaxFiling.delete({ where: { id: current.id } });

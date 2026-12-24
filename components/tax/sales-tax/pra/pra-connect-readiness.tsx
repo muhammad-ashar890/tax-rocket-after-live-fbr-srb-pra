@@ -15,7 +15,7 @@ export function PraConnectReadiness({draftId}:{draftId:string}) {
   },[draftId]);
   useEffect(()=>{void load();return()=>{seq.current++;};},[load]);
   useEffect(()=>{
-    const refresh=()=>void load();const visible=()=>{if(document.visibilityState==='visible')refresh();};
+    const refresh=()=>void load();const visible=()=>{if(document.visibilityState==='visible')refresh();else {seq.current++;setCheck(null);setError('');setLoading(false);}};
     window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',visible);
     return()=>{window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);document.removeEventListener('visibilitychange',visible);};
   },[load]);
@@ -25,9 +25,12 @@ export function PraConnectReadiness({draftId}:{draftId:string}) {
     {loading&&<p role="status" className="text-sm">Checking local review…</p>}
     {error&&<p role="alert" className="text-sm text-red-800">{error}</p>}
     {check&&<p className="text-sm">Local snapshot: {check.localSnapshotMarkedAt?`marked at ${check.localSnapshotMarkedAt} when checked`:'not marked for the current saved snapshot when checked'}.</p>}
+    {check&&<p className="text-sm">Saved business and month: {check.localContext==='matched' ? 'consistent with the linked PRA draft when checked' : check.localContext==='unlinked' ? 'not linked to a monthly PRA return' : 'need review before continuing'}. This is a local check, not a match against PRA.</p>}
+    {check?.source?.status==='checked'&&<p className="text-sm">Local Connect source checked: {check.source.invoiceCount} invoice(s), {check.source.incompleteAmounts} with incomplete amounts, {check.source.duplicateNumbers} repeated number(s) to review. Nothing was sent to PRA.</p>}
+    {check?.source?.status==='unavailable'&&<p role="status" className="text-sm">Local Connect source could not be checked. Refresh after saved information is up to date; nothing was sent to PRA.</p>}
     <dl className="grid gap-2 text-sm sm:grid-cols-2">
       <div><dt className="font-medium">Verified return and authorization</dt><dd>Not available in this phase</dd></div>
-      <div><dt className="font-medium">PRA connection</dt><dd>Not available</dd></div>
+      <div><dt className="font-medium">Automated PRA connection</dt><dd>Not available</dd></div>
       <div><dt className="font-medium">Portal submission / acknowledgement</dt><dd>Unknown — not checked with PRA</dd></div>
       <div><dt className="font-medium">PSID / payment</dt><dd>Unknown — not checked with PRA</dd></div>
     </dl>

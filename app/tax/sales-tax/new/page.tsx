@@ -10,10 +10,11 @@ import { authOptions } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 
 export default async function NewSalesTaxReturnPage({
-  searchParams,
+  searchParams: query,
 }: {
-  searchParams?: { business?: string | string[]; praDraft?: string | string[] };
+  searchParams?: Promise<{ business?: string | string[]; praDraft?: string | string[] }>;
 }) {
+  const searchParams = await query;
   const session = await getServerSession(authOptions);
   if (!session?.user?.email) redirect("/login");
 

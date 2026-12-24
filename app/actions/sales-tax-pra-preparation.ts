@@ -30,6 +30,7 @@ import {
   buildPraEvidenceExtractionPrompt,
   parsePraEvidenceExtraction,
 } from "@/lib/sales-tax/pra/evidence-extract";
+import { parsePraBankXlsx } from "@/lib/sales-tax/pra/bank-statement-xlsx";
 import { tryAcquirePraPreparationUpload } from "@/lib/sales-tax/pra/upload-guard";
 import { PRA_PREPARATION_WORKSPACE_ENABLED } from "@/lib/sales-tax/pra/rollout";
 import {
@@ -158,6 +159,7 @@ function serializeTransaction(row: any): PraPreparationBankTransactionInfo {
     debitText: row.debitText,
     creditText: row.creditText,
     category: row.category,
+    allocationCount: row._count?.allocations ?? 0,
     reviewNote: row.reviewNote,
     reviewedAt: isoOrNull(row.reviewedAt),
     evidenceLinks: (row.evidenceLinks ?? []).map((link: any): PraPreparationEvidenceLinkInfo => ({
@@ -179,6 +181,7 @@ function serializeStatement(row: any): PraPreparationBankStatementInfo {
   return {
     id: row.id,
     fileName: row.fileName,
+    bankName:row.bankName, accountLabel:row.accountLabel,
     sha256: row.sha256,
     rowCount: row.rowCount,
     warnings,
@@ -262,6 +265,7 @@ export async function getPraPreparationDraftAction(draftId: string) {
             transactions: {
               orderBy: [{ sourceRow: "asc" }, { id: "asc" }],
               include: {
+                _count: { select: { allocations: true } },
                 evidenceLinks: {
                   orderBy: [{ createdAt: "asc" }, { id: "asc" }],
                   include: {
@@ -383,13 +387,18 @@ export async function importPraBankStatementAction(formData: FormData) {
     const userId = await currentUserId();
     if (!userId) return { success: false as const, error: "Sign in to import a bank statement." };
     const draftId = String(formData.get("draftId") ?? "");
+    const bankName = String(formData.get("bankName") ?? "").trim();
+    const accountLabel = String(formData.get("accountLabel") ?? "").trim();
+    if (bankName.length > 80 || accountLabel.length > 80)
+      return { success:false as const,error:"Bank name and account label must be 80 characters or fewer." };
     const file = formData.get("file");
     if (!isValidId(draftId)) return { success: false as const, error: "Save the preparation setup before importing a statement." };
     if (typeof File === "undefined" || !(file instanceof File) || !file.size || file.size > MAX_CSV_BYTES) {
-      return { success: false as const, error: "Choose a non-empty CSV up to 2 MiB." };
+      return { success: false as const, error: "Choose a non-empty CSV or XLSX up to 2 MiB." };
     }
-    if (!file.name.toLowerCase().endsWith(".csv")) {
-      return { success: false as const, error: "For this first pass, import a CSV export only." };
+    const isXlsx = file.name.toLowerCase().endsWith(".xlsx");
+    if (!isXlsx && !file.name.toLowerCase().endsWith(".csv")) {
+      return { success: false as const, error: "Choose a CSV or standard XLSX statement." };
     }
     const draft = await prisma.praPreparationDraft.findFirst({ where: { id: draftId, userId }, select: { id: true } });
     if (!draft) return { success: false as const, error: "This preparation draft was not found." };
@@ -400,10 +409,15 @@ export async function importPraBankStatementAction(formData: FormData) {
     if (!release) return { success: false as const, error: "Another preparation upload is in progress. Wait a moment and try again." };
 
     const bytes = Buffer.from(await file.arrayBuffer());
-    if (bytes.length !== file.size || bytes.length > MAX_CSV_BYTES) return { success: false as const, error: "The uploaded CSV size could not be verified." };
-    const safeText = parseSafeCsvBytes(bytes);
-    if ("success" in safeText) return safeText;
-    const parsed = parseLocalPraBankCsv(safeText.text);
+    if (bytes.length !== file.size || bytes.length > MAX_CSV_BYTES) return { success: false as const, error: "The uploaded statement size could not be verified." };
+    let parsed: ReturnType<typeof parseLocalPraBankCsv>;
+    if (isXlsx) {
+      parsed = await parsePraBankXlsx(bytes);
+    } else {
+      const safeText = parseSafeCsvBytes(bytes);
+      if ("success" in safeText) return safeText;
+      parsed = parseLocalPraBankCsv(safeText.text);
+    }
     if (parsed.ok === false) return { success: false as const, error: parsed.error };
     const fileName = sanitizeDownloadFileName(file.name);
     const sha256 = createHash("sha256").update(bytes).digest("hex");
@@ -413,7 +427,7 @@ export async function importPraBankStatementAction(formData: FormData) {
       const ownedDraft = await tx.praPreparationDraft.findFirst({ where: { id: draftId, userId }, select: { id: true } });
       if (!ownedDraft) return { error: "This preparation draft was not found." } as const;
       const duplicate = await tx.praPreparationBankStatement.findFirst({ where: { draftId, userId, sha256 }, select: { id: true } });
-      if (duplicate) return { error: "This exact CSV is already imported in this preparation draft." } as const;
+      if (duplicate) return { error: "This exact statement file is already imported in this preparation draft." } as const;
       const [statementCount, transactionCount] = await Promise.all([
         tx.praPreparationBankStatement.count({ where: { draftId, userId } }),
         tx.praPreparationBankTransaction.count({ where: { draftId, userId } }),
@@ -435,11 +449,11 @@ export async function importPraBankStatementAction(formData: FormData) {
         category: "UNREVIEWED",
       }));
       await tx.praPreparationBankStatement.create({
-        data: { id: statementId, userId, draftId, fileName, sha256, rowCount: transactions.length, warningsJson: JSON.stringify(parsed.warnings.slice(0, 50)) },
+        data: { id: statementId, userId, draftId, fileName, bankName, accountLabel, sha256, rowCount: transactions.length, warningsJson: JSON.stringify(parsed.warnings.slice(0, 50)) },
       });
       await tx.praPreparationBankTransaction.createMany({ data: transactions });
       await tx.praPreparationDraft.update({ where: { id: draftId }, data: { reviewedAt: null } });
-      await recordPraEvent(tx, userId, draftId, "PRA_PREPARATION_BANK_CSV_IMPORTED", {
+      await recordPraEvent(tx, userId, draftId, isXlsx ? "PRA_PREPARATION_BANK_XLSX_IMPORTED" : "PRA_PREPARATION_BANK_CSV_IMPORTED", {
         statementId,
         rowCount: transactions.length,
         digestPrefix: sha256.slice(0, 12),
@@ -447,7 +461,7 @@ export async function importPraBankStatementAction(formData: FormData) {
       return {
         statement: {
           id: statementId,
-          fileName,
+          fileName, bankName, accountLabel,
           sha256,
           rowCount: transactions.length,
           warnings: parsed.warnings,
@@ -472,7 +486,7 @@ export async function importPraBankStatementAction(formData: FormData) {
     revalidatePath(ROUTE);
     return { success: true as const, statement: saved.statement, warnings: saved.warnings };
   } catch {
-    return { success: false as const, error: "Could not import this CSV. Check the columns and try again." };
+    return { success: false as const, error: "Could not import this statement. Check the file and columns, then try again." };
   } finally {
     release?.();
   }
@@ -498,9 +512,10 @@ export async function savePraBankTransactionReviewAction(input: {
       await tx.$queryRaw`SELECT "id" FROM "PraPreparationDraft" WHERE "id" = ${input.draftId} AND "userId" = ${userId} FOR UPDATE`;
       const row = await tx.praPreparationBankTransaction.findFirst({
         where: { id: input.transactionId, draftId: input.draftId, userId },
-        select: { id: true, statementId: true },
+        select: { id: true, category:true, statementId: true, allocations: { take: 1, select: { workpaperId: true } } },
       });
       if (!row) return false;
+      if (row.allocations?.length && category !== row.category) return "ALLOCATED";
       await tx.praPreparationBankTransaction.update({
         where: { id: row.id },
         data: { category, reviewNote: note, reviewedAt: category === "UNREVIEWED" ? null : new Date() },
@@ -514,6 +529,7 @@ export async function savePraBankTransactionReviewAction(input: {
       });
       return true;
     });
+    if (result === "ALLOCATED") return { success: false as const, error: "Remove this payment split before changing the label." };
     if (!result) return { success: false as const, error: "This bank row was not found in your preparation draft." };
     revalidatePath(ROUTE);
     return { success: true as const };
@@ -854,4 +870,21 @@ export async function deletePraPreparationDraftAction(draftId: string) {
   } catch {
     return { success: false as const, error: "Could not delete this preparation draft." };
   }
+}
+
+export async function suggestPraStatementWithAi(draftId:string,statementId:string) {
+  try {
+    const unavailable=availabilityError();
+    if (unavailable) return unavailable;
+    const userId=await currentUserId();
+    if (!userId || !isValidId(draftId) || !isValidId(statementId)) return {success:false as const,error:"Choose a saved statement."};
+    if (!process.env.GEMINI_API_KEY?.trim()) return {success:false as const,error:"Gemini is not configured. Local suggestions are available."};
+    const records=await prisma.praPreparationBankTransaction.findMany({where:{userId,draftId,statementId,category:"UNREVIEWED"},orderBy:{sourceRow:"asc"},take:2000});
+    const {suggestPraBankReview}=await import("@/lib/sales-tax/pra/bank-review-suggestion");
+    const {refineUnclearBankRows}=await import("@/lib/sales-tax/bank-ai-review");
+    const parse=(s:string|null)=>s && /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(s.trim()) ? Number(s.replaceAll(",","")) : null;
+    const rows:import("@/lib/sales-tax/srb/bank-intelligence").SrbBankRow[]=records.filter(r=>!suggestPraBankReview({description:r.description,debit:r.debitText||"",credit:r.creditText||""})).map(r=>({id:r.id,date:r.dateText,description:r.description,debit:parse(r.debitText),credit:parse(r.creditText),reference:null,suggestion:"OTHER",category:null,confidence:0,confidenceSource:"RULE",confidenceReason:""}));
+    await refineUnclearBankRows(rows,userId,"pra");
+    return {success:true as const,suggestions:rows.filter(r=>r.confidenceSource==="GEMINI" && r.suggestion!=="OTHER").map(r=>({id:r.id,category:r.suggestion==="REFUND_REVERSAL"?"REFUND" as const:r.suggestion==="INTERNAL_TRANSFER"?"OWN_TRANSFER" as const:r.suggestion,reason:r.confidenceReason,confidence:r.confidence}))};
+  } catch {return {success:false as const,error:"Could not load suggestions. Review the rows manually."};}
 }

@@ -48,7 +48,7 @@ export function SalesTaxFilingList({
 
   async function handleDelete(id: string, authority: string) {
     const confirmation = authority === "PRA"
-      ? "Delete this local monthly return? The linked PRA preparation draft, workpapers, bank records and evidence will be detached and kept in the legacy draft list. Audit records may remain. This cannot be undone here."
+      ? "Delete this local monthly return and its saved estimate history? The linked PRA preparation draft, workpapers, bank records and evidence will be detached and kept in the legacy draft list. Audit records may remain. This cannot be undone here."
       : "Delete this draft month and its saved data, bank links, evidence files and review history? Backups may retain copies. This cannot be undone here.";
     if (!window.confirm(confirmation))
       return;

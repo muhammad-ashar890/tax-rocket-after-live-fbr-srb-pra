@@ -31,12 +31,15 @@ export type ClientTracePayload = {
   data?: Record<string, unknown>;
 };
 
+const WEB_DIAGNOSTICS_ENABLED = process.env.NEXT_PUBLIC_TAXROCKET_WEB_DIAGNOSTICS === "1";
+
 let clientSeq = 0;
 
 export function emitClientTrace(
   payload: ClientTracePayload,
   onLocalRecord?: (entry: SalesTaxTraceEntry) => void,
 ) {
+  if (!WEB_DIAGNOSTICS_ENABLED) return;
   clientSeq += 1;
   const now = new Date();
   const entry: SalesTaxTraceEntry = {
@@ -126,6 +129,11 @@ export function SalesTaxTraceButton({
     setServerEntries([]);
     onClearedLocal?.();
   }
+
+  // A diagnostic control must not shift the server-rendered wizard during hydration.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { if (WEB_DIAGNOSTICS_ENABLED) setMounted(true); }, []);
+  if (!mounted || !WEB_DIAGNOSTICS_ENABLED) return null;
 
   return (
     <>

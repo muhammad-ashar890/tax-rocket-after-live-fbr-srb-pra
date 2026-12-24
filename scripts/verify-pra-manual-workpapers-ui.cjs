@@ -22,6 +22,12 @@ const work = load('lib/sales-tax/pra/workpapers.ts');
 const arithmetic = load('lib/sales-tax/pra/invoice-arithmetic.ts');
 const saved = []; let changed = 0;
 const fakeActions = {
+  transferPraCarryAction: async (draftId, token) => {
+    if (!token) return {success:true, saved:false, previousMonth:'2026-11', skipped:0, token:'preview',
+      entries:[{reference:'TEST-COPY',origin:'2026-10',track:'unused',opening:'25.01'}]};
+    assert.equal(token,'preview');
+    return {success:true,saved:true,count:1};
+  },
   listPraWorkpapersAction: async () => ({ success: true, workpapers: saved.slice() }),
   savePraWorkpaperAction: async (input) => {
     const parsed = work.validatePraWorkpaper(input.kind, input.data);
@@ -36,7 +42,7 @@ const icons = { Download: Icon, FileSpreadsheet: Icon, Loader2: Icon, Paperclip:
 const Button = (props) => React.createElement('button', { type: props.type ?? 'button', disabled: props.disabled, onClick: props.onClick, className: props.className, 'aria-label': props['aria-label'] }, props.children);
 const { PraManualWorkpapers } = load('components/tax/sales-tax/pra/pra-manual-workpapers.tsx', {
   '@/app/actions/sales-tax-pra-workpapers': { ...fakeActions, importPraInvoiceWorkpapersAction: async () => ({ success: false, error: 'not used in this mode', rowErrors: [] }) },
-  '@/lib/sales-tax/pra/workpapers': work,
+  '@/lib/sales-tax/pra/scenario-tools':load('lib/sales-tax/pra/scenario-tools.ts'),'@/lib/sales-tax/pra/workpapers': work,
   '@/lib/sales-tax/pra/invoice-arithmetic': arithmetic,
   '@/lib/sales-tax/pra/workpaper-export': { buildPraWorkpaperCsv: () => 'test' },
   // Presentational imports shared with the SRB entries step; the invoice step
@@ -76,6 +82,43 @@ function inputValue(el, value) {
   const annexName = [...document.querySelectorAll('label')].find((label) => label.textContent.includes('Annexure name or identifier')).querySelector('input');
   await act(async () => { inputValue(annexName, 'Annex C'); document.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); });
   assert.equal(saved.length, 2); assert.equal(saved[1].kind, 'ANNEXURE_NOTE'); assert.equal(saved[1].data.annexureName, 'Annex C');
+  async function record(tab, values) {
+    await act(async () => [...document.querySelectorAll('button')].find(b => b.textContent === tab).click());
+    for (const [label, value] of Object.entries(values)) {
+      const field = [...document.querySelectorAll('form label')].find(l => l.textContent.startsWith(label))?.querySelector('input,select');
+      assert.ok(field, label);
+      await act(async () => {
+        if (field.tagName === 'INPUT') inputValue(field, value);
+        else { field.value = value; field.dispatchEvent(new window.Event('change', { bubbles:true })); }
+      });
+    }
+    await act(async () => document.querySelector('form').dispatchEvent(new window.Event('submit', {bubbles:true,cancelable:true})));
+  }
+  await record('Digital collections', {'Settlement or invoice':'S1', 'Settlement date':'2026-11-20',
+    'Collecting bank':'Bank', 'Gross payment':'10800', 'Tax included':'800', 'Reviewed collection':'clubs',
+    'Actual tax retained':'400', 'Fees and':'162', 'Net bank':'10237.99' });
+  assert.equal(saved[2].data.ledger, 'digital');
+  assert.match(document.body.textContent,/Bank difference: PKR -0.01/);
+  assert.match(document.body.textContent,/Expected collection PKR 400.00/);
+  await record('Carry-forward', {'Source invoice or balance':'C1','Balance category':'unused',
+    'Origin period':'2026-10','Opening balance':'100.23','Added this':'35','Used this':'15','Reversed or':'0.01'});
+  assert.equal(saved[3].data.ledger,'carry');
+  assert.match(document.body.textContent,/Unused ordinary input closing balance: PKR 120.22/);
+  await act(async () => [...document.querySelectorAll('button')].find(b => b.textContent === 'Preview previous month').click());
+  assert.match(document.body.textContent,/TEST-COPY.*25.01/);
+  await act(async () => [...document.querySelectorAll('button')].find(b => b.textContent === 'Copy opening balances').click());
+  assert.match(document.body.textContent,/Copied 1 opening/);
+  assert.match(work.praLedgerTotals([...saved,saved[3]])[0],/duplicate references/);
+  for (const patch of [{used:'200'}, {originMonth:'2026-13'}, {ledger:'digital'}, {bankNet:'0'}]) {
+    assert.equal(work.validatePraWorkpaper('ANNEXURE_NOTE',{...saved[3].data,...patch}).ok,false);
+  }
+  assert.deepEqual(work.praLedgerReview('WITHHOLDING',{expectedWithholding:'50', withheld:'49',certificateTax:'48',
+    certificateNumber:'C',depositReference:'D',depositAmount:'49'}), ['Withholding difference PKR -1.00','Certificate difference PKR -1.00','Deposit matches.']);
+  await record('Penalties and surcharge', {'Charge reference':'P1','Charge type':'payment','Reviewed charge':'3500',
+    'Confirmed due':'2026-11-15','Filing or payment':'2026-11-22','Tax due before':'500000','Source and preparation notes':'Checked CPR'});
+  assert.equal(saved[4].data.ledger,'charge');
+  assert.match(document.body.textContent,/Reviewed charges: PKR 3,500.00/);
+  assert.equal(work.validatePraWorkpaper('ANNEXURE_NOTE',{...saved[4].data,actualDate:'2026-11-10'}).ok,false);
   await act(async () => { root.unmount(); });
   console.log('PRA workpaper UI interaction passed with mocked actions (jsdom; no database).');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

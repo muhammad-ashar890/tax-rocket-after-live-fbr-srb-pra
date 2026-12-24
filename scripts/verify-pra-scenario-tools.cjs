@@ -47,3 +47,50 @@ assert.match(workspace, /<PraScenarioTools/);
 const page = fs.readFileSync(path.join(root,'app/tax/sales-tax/pra/page.tsx'),'utf8');
 assert.doesNotMatch(page, /PRA_SCENARIO_TOOLS_ENABLED/);
 console.log('PRA scenario arithmetic, date boundaries and rollout checks passed (illustrative only).');
+const { praTaxSplit: split, PRA_COLLECTION_SERVICES: services } = mod.exports;
+assert.equal(services.length, 14);
+for (let i = 1; i <= 14; i++) {
+  const preview = split('16000', 'digital:' + i, '2026-12');
+  assert.equal(preview.agent, i === 13 ? '8,000.00' : '16,000.00');
+  assert.equal(preview.provider, i === 13 ? '8,000.00' : '0.00');
+  assert.equal(preview.due, '2027-01-10');
+}
+for (const branch of ['specified', 'extended', 'other']) {
+  const preview = split('16000', branch, '2026-09', '3200');
+  assert.equal(preview.agent, branch === 'other' ? '3,200.00' : '12,800.00');
+  assert.equal(preview.due, null);
+  assert.match(preview.comparison, branch === 'other' ? /match/ : /Below preview by PKR 9,600.00/);
+}
+assert.equal(split('0.01','digital:13','2026-09').provider,'0.00');
+assert.match(split('100','other','2026-09','21').comparison,/Above preview by PKR 1.00/);
+for (const branch of ['extended','digital:13','digital:15','ad','review'])
+  assert.ok(split('100',branch,'2026-06').error);
+assert.ok(split('-1','other','2026-09').error);
+console.log('PRA Gazette split and comparison tests passed.');
+
+const {praDelayEstimate: delay, praLocationReview: jurisdiction} = mod.exports;
+const payment = (day, amount='300000', rate='14', relief=false) =>
+  delay('payment','2026-12-31','2027-01-'+String(day).padStart(2,'0'),amount,rate,relief);
+assert.equal(delay('return','2026-09-01','2026-09-01').penalty,'0.00');
+assert.equal(delay('return','2026-09-01','2026-09-16').penalty,'10,000.00');
+assert.equal(delay('return','2026-09-01','2026-09-17').penalty,'10,200.00');
+assert.equal(delay('return','2026-09-01','2026-09-17').alternative,'13,200.00');
+assert.ok(delay('return','2027-02-29','2027-03-02').error);
+assert.equal(payment(1).penalty,'500.00');
+assert.equal(payment(10).penalty,'5,000.00');
+assert.equal(payment(11).penalty,'15,000.00');
+assert.equal(payment(11,'100').penalty,'10,000.00');
+assert.equal(payment(16).surcharge,'0.00');
+assert.equal(payment(17).surcharge,'139.73');
+assert.equal(payment(17,'300000','').surcharge,null);
+assert.equal(payment(17,'300000','14',true).penalty,'0.00');
+assert.equal(payment(17,'300000','14',true).surcharge,'139.73');
+assert.ok(payment(1,'-1').error);
+assert.match(jurisdiction('foreign','punjab','yes'),/reverse charge/);
+assert.match(jurisdiction('punjab','foreign','no'),/Export review/);
+assert.match(jurisdiction('province','province','yes'),/Interprovincial/);
+assert.match(jurisdiction('punjab','province','no'),/Cross-province/);
+assert.match(jurisdiction('punjab','punjab','yes'),/Punjab provider/);
+assert.match(jurisdiction('province','province','no'),/No Punjab connection/);
+assert.match(jurisdiction('','punjab','yes'),/Confirm/);
+console.log('PRA illustrative penalty, surcharge and jurisdiction checks passed.');

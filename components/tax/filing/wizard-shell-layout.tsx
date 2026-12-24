@@ -44,7 +44,7 @@ export function WizardShellLayout({
               onItemClick={onRailItemClick}
             />
           </div>
-          <Card className="hidden p-2 shadow-sm lg:block">
+          <Card className="hidden p-2 shadow-sm lg:block lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
             <WizardStepsRail items={railItems} onItemClick={onRailItemClick} />
           </Card>
         </aside>
@@ -53,7 +53,7 @@ export function WizardShellLayout({
       )}
 
       <Card className="min-w-0 shadow-sm lg:self-start">
-        <CardContent className="p-5 sm:p-6">{children}</CardContent>
+        <CardContent className="p-4 sm:p-6">{children}</CardContent>
       </Card>
 
       <aside className="min-w-0 lg:sticky lg:top-20 lg:z-10 lg:self-start">

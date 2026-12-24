@@ -66,7 +66,7 @@ export function appendServerTrace(
   userKey: string | null | undefined,
   input: TraceInput,
 ): SalesTaxTraceEntry | null {
-  if (isTestProcess()) return null;
+  if (isTestProcess() || process.env.NEXT_PUBLIC_TAXROCKET_WEB_DIAGNOSTICS !== "1") return null;
   const now = new Date();
   seqCounter += 1;
   const entry: SalesTaxTraceEntry = {

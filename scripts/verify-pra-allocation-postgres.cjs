@@ -1,0 +1,82 @@
+require('dotenv').config();
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),Module=require('node:module'),ts=require('typescript'),{randomUUID}=require('node:crypto');
+const url=new URL(process.env.PRA_TEST_DATABASE_URL || process.env.DATABASE_URL);
+if(!['127.0.0.1','localhost'].includes(url.hostname))throw Error('Local rollback test only');
+const db=new(require('@prisma/client').PrismaClient)({datasourceUrl:url.href});
+const root=path.resolve(__dirname,'..');
+let email=randomUUID()+'@example.invalid',prisma;
+require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,f);
+const oldResolve=Module._resolveFilename;Module._resolveFilename=function(req,...rest){return oldResolve.call(this,req.startsWith('@/')?path.join(root,req.slice(2)):req,...rest)};
+const oldLoad=Module._load;Module._load=function(req,...rest){
+ if(req==='next-auth/next')return {getServerSession:async()=>email?{user:{email}}:null};
+ if(req==='next/cache')return {revalidatePath(){}};
+ if(req==='@/lib/auth')return {authOptions:{}};
+ if(req==='@/lib/prisma')return {prisma};
+ if(req==='@/lib/feature-flags')return {SALES_TAX_ENABLED:true};
+ if(req==='server-only')return {};
+ return oldLoad.call(this,req,...rest);
+};
+const rollback=new Error('rollback synthetic data');
+async function main(){
+  await db.$transaction(async tx=>{
+    prisma={user:tx.user,$transaction:fn=>fn(tx)};
+    const {praAllocationAction:run,praSupplierReviewAction:review}=require('../app/actions/sales-tax-pra-allocation.ts');
+    const {id:userId}=await tx.user.create({data:{email}});
+    const registrationNo='12345678', businessName='Synthetic';
+    const {id:businessId}=await tx.salesTaxProfile.create({data:{userId,registrationNo,businessName}});
+    async function month(n){
+      const f=await tx.salesTaxFiling.create({data:{userId,businessId,authority:'PRA',periodYear:2026,periodMonth:n}});
+      return tx.praPreparationDraft.create({data:{userId,registrationNo,businessName,salesTaxFilingId:f.id,
+        periodStart:new Date(Date.UTC(2026,n-1,1)),periodEnd:new Date(Date.UTC(2026,n,0))}});
+    }
+    const prev=await month(10),now=await month(11),next=await month(12);
+    const draftId=now.id;
+    const invoice=(d,number)=>tx.praPreparationWorkpaper.create({data:{draftId:d.id,kind:'INVOICE',data:{direction:'PURCHASE',number,date:d.periodStart.toISOString().slice(0,10),counterpartyRegistration:'1234567',total:'100.10'}}});
+    const a=await invoice(prev,'A'),b=await invoice(now,'B');
+    await invoice(next,'C');
+    const statement=await tx.praPreparationBankStatement.create({data:{draftId,userId,fileName:'synthetic',sha256:randomUUID(),rowCount:2}});
+    const pay=sourceRow=>tx.praPreparationBankTransaction.create({data:{draftId,userId,statementId:statement.id,sourceRow,description:'test',dateText:'2026-11-05',debitText:'120.10',category:'SUPPLIER_PAYMENT'}});
+    const p=await pay(1),q=await pay(2);
+    const read=id=>run(draftId,id);
+    const first=await read(p.id),old=await read(q.id);
+    assert.equal(first.success,true,first.error);
+    assert.equal(first.invoices.length,2);
+    const save=(id,token,items)=>run(draftId,id,{token,items});
+    const part=(invoice,amount)=>({id:invoice.id,amount});
+    assert.equal((await save(p.id,first.token,[part(a,'100'),part(b,'21')])).success,false);
+    const proof=await tx.praPreparationEvidence.create({data:{draftId,userId,category:"OTHER",fileName:"receipt.pdf",mimeType:"application/pdf",sizeBytes:1,content:Buffer.alloc(30),sha256:randomUUID()}});
+    assert.equal((await save(p.id,first.token,[{...part(a,'70.10'),evidenceId:'missing'}])).success,false);
+    assert.equal((await save(p.id,first.token,[{...part(a,'70.10'),evidenceId:proof.id},part(b,'50')])).saved,true);
+    const verifiedSplit=await read(p.id);
+    assert.equal(verifiedSplit.invoices.find(i=>i.id===a.id).evidenceId,proof.id);
+    assert.equal(verifiedSplit.invoices.find(i=>i.id===b.id).evidenceId,null);
+    assert.equal((await save(q.id,old.token,[part(a,'20')])).success,false);
+    const second=await read(q.id);
+    assert.equal(second.invoices.find(i=>i.id===a.id).available,'3000');
+    assert.equal((await save(q.id,second.token,[part(a,'30.01')])).success,false);
+    assert.equal((await save(q.id,second.token,[part(a,'30')])).saved,true);
+    const report=await review(draftId);
+    assert.equal(report.success,true,report.error);
+    assert.equal(report.report.lines.length,2);
+    assert.equal(report.report.suppliers.length,1);
+    assert.equal(report.report.suppliers[0].linked,'15010');
+    assert.equal(report.report.suppliers[0].open,'5010');
+    const earlier=await review(prev.id);
+    assert.equal(earlier.report.suppliers[0].open,'10010');
+    assert.equal(earlier.report.suppliers[0].linked,'0');
+    assert.equal((await save(p.id,(await read(p.id)).token,[])).saved,true);
+    assert.equal(await tx.praBankAllocation.count({where:{transactionId:p.id}}),0);
+    const sale=await tx.praPreparationWorkpaper.create({data:{draftId,kind:'INVOICE',data:{direction:'SALES',number:'S1',total:'100.10'}}});
+    const receipt=await tx.praPreparationBankTransaction.create({data:{draftId,userId,statementId:statement.id,sourceRow:3,description:'receipt',dateText:'2026-11-05',creditText:'40',category:'CUSTOMER_RECEIPT'}});
+    const choices=await read(receipt.id);
+    assert.deepEqual(choices.invoices.map(i=>i.id),[sale.id]);
+    assert.equal((await save(receipt.id,choices.token,[part(a,'40')])).success,false);
+    assert.equal((await save(receipt.id,choices.token,[part(sale,'40')])).saved,true);
+    assert.equal((await read(receipt.id)).invoices[0].assigned,'4000');
+    email=null;
+    assert.equal((await review(draftId)).success,false);
+    assert.equal((await read(q.id)).success,false);
+    throw rollback;
+  },{isolationLevel:'Serializable',timeout:30000});
+}
+main().catch(e=>{if(e===rollback)console.log('PRA split, prior period, future exclusion, stale request, balance, unlink and session checks passed. Rolled back.');else{console.error(e);process.exitCode=1}}).finally(()=>db.$disconnect());

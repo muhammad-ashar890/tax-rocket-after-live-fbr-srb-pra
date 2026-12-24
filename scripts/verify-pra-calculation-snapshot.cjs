@@ -10,12 +10,34 @@ const db={user:{findUnique:async()=>session?{id:session.split('@')[0]}:null},pra
 const actions=load('app/actions/sales-tax-pra-calculation.ts',{'next-auth/next':{getServerSession:async()=>session?{user:{email:session}}:null},'@/lib/feature-flags':{SALES_TAX_ENABLED:true},'@/lib/auth':{authOptions:{}},'@/lib/prisma':{prisma:db},'@/lib/sales-tax/pra/rollout':{PRA_PREPARATION_WORKSPACE_ENABLED:true},'@/lib/sales-tax/pra/capital-ledger':capitalLib,'@/lib/sales-tax/pra/workpapers':work,'@/lib/sales-tax/pra/draft-calculation':calc});
 (async()=>{
  let snap=await actions.getPraCalculationSnapshotAction('d1'); assert.equal(snap.success,true); assert.equal(snap.rows.length,2); assert.equal(snap.fingerprint.length,64);
+ assert.equal(snap.activeCapitalPlanCount,0);
  const input={draftId:'d1',fingerprint:snap.fingerprint,periodStart:'2026-11-01',periodEnd:'2026-11-30',decisions:{s:{choice:'include',amount:'16'},w:{choice:'include',withholdingBasis:'other-review',amount:'4'}},capitalPlanIds:[],capMode:'none',adjustments:{priorCredit:'0',priorCreditTreatment:'input',additions:'0',otherCredits:'0'}};
  let out=await actions.calculatePraSnapshotAction(input); assert.equal(out.success,true);assert.equal(out.result.afterCredits,'12.00');
+ {
+   const receipts=[{id:'r1',dateText:'2026-11-23',creditText:'100',category:'CUSTOMER_RECEIPT',debitText:null}];
+   db.praPreparationBankTransaction={findMany:async ({where})=>{
+     assert.equal(where.userId,'u1');assert.equal(where.draftId,'d1');return receipts;
+   }};
+   rows.push(mk('digital','ANNEXURE_NOTE',{ledger:'digital',annexureName:'SET-01',notes:'Reviewed allocation',agent:'Bank',grossPaid:'102',
+     settlementDate:'2026-11-23',bankNet:'100',fees:'0',taxShown:'2',collected:'2',collectionCase:'full',certificateNumber:'C1',certificateTax:'2',depositReference:'D1',depositAmount:'2'}));
+   const snapshot=await actions.getPraCalculationSnapshotAction('d1');
+   assert.equal(snapshot.receiptMatches[0].receiptId,'r1');
+   const request={...input,fingerprint:snapshot.fingerprint,adjustments:{...input.adjustments,ledgerIds:['digital']}};
+   assert.equal((await actions.calculatePraSnapshotAction(request)).result.afterCredits,'10.00');
+   receipts.push({...receipts[0],id:'r2'});
+   assert.equal((await actions.calculatePraSnapshotAction(request)).success,false);
+   const again=await actions.getPraCalculationSnapshotAction('d1');
+   const duplicate=await actions.calculatePraSnapshotAction({...request,fingerprint:again.fingerprint});
+   assert.equal(duplicate.success,false);
+   assert.match(duplicate.error,/unique customer receipt/);
+   rows.pop();
+ }
+ capitalPlans=[{id:'pending-plan',sourceWorkpaperId:'s',sourceInvoice:'Inv-A',sourceSupplier:'SUP',capTreatment:'after',entries:[]}];
+ let pending=await actions.getPraCalculationSnapshotAction('d1');assert.equal(pending.capital.length,0);assert.equal(pending.activeCapitalPlanCount,1);assert.notEqual(pending.fingerprint,snap.fingerprint);assert.equal((await actions.calculatePraSnapshotAction(input)).success,false);
  capitalPlans=[{id:'plan',sourceWorkpaperId:'s',sourceInvoice:'Inv-A',sourceSupplier:'SUP',capTreatment:'after',entries:[{amountPaisa:100n,draftId:'d1',month:'2026-11'}]}];
  assert.equal((await actions.calculatePraSnapshotAction(input)).success,false); let fresh=await actions.getPraCalculationSnapshotAction('d1'); assert.equal(fresh.capital.length,1);
  let dupReq={...input,fingerprint:fresh.fingerprint,capitalPlanIds:['plan']};assert.match((await actions.calculatePraSnapshotAction(dupReq)).error,/same source purchase/);
- let safeReq={...dupReq,decisions:{s:{choice:'exclude',amount:''},w:{choice:'include',withholdingBasis:'other-review',amount:'4'}}};let safe=await actions.calculatePraSnapshotAction(safeReq);assert.equal(safe.success,true);assert.equal(safe.result.capitalAfterCap,'1.00');
+ let safeReq={...dupReq,decisions:{s:{choice:'exclude',amount:''},w:{choice:'include',withholdingBasis:'other-review',amount:'4'}}};let safe=await actions.calculatePraSnapshotAction(safeReq);assert.equal(safe.success,true);assert.equal(safe.result.capitalAfterCap,'0.00');assert.match(safe.result.reviewBlockers.map(x=>x.message).join(' '),/1.00 of mature capital input was left unused/);
  assert.equal((await actions.calculatePraSnapshotAction({...safeReq,capitalPlanIds:['plan','plan']})).success,false);
  capitalPlans=[];
  sale.data.tax='17'; out=await actions.calculatePraSnapshotAction(input); assert.equal(out.success,false); assert.match(out.error,/changed/);sale.data.tax='16';

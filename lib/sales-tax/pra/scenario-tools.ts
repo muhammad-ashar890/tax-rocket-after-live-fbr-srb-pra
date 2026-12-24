@@ -81,6 +81,42 @@ export function calculatePraApportionment(taxable: string, nonTaxable: string, r
   return { ok: true, totalValue: formatPaisa(total), proportionalInput: formatPaisa(roundHalfUp(i * t, total)) };
 }
 export type PraCapitalResult = { ok: true; floorPerMonth: string; remainderPaisa: string } | { ok: false; error: string };
+
+// Gazette 166, pp. 600-601. Serial numbers identify collection categories, not tax rates.
+export const PRA_COLLECTION_SERVICES = [
+  "Restaurants and food outlets", "Hotels, motels and guest houses", "Marriage halls and lawns",
+  "Catering", "Event management", "Beauty and personal care", "Tour operators and travel agents",
+  "Fashion designers", "Rent-a-car and passenger vehicles", "Health clubs, gyms and recreation",
+  "Laundry and dry cleaning", "Skin, laser and cosmetic clinics", "Clubs and membership services",
+  "Cable TV operators",
+] as const;
+
+export function praTaxSplit(tax: string, branch: string, month: string, actual = "", paymentDate = "") {
+  const amount = parseMoney(tax);
+  if (amount === null) return { error: "Check the recorded invoice tax." } as const;
+  const digital = /^digital:([1-9]|1[0-4])$/.exec(branch);
+  const percent = digital ? (digital[1] === "13" ? 50 : 100)
+    : branch === "specified" || branch === "extended" ? 80 : branch === "other" ? 20 : null;
+  if (!percent) return { error: "Review applicability separately. No split calculated." } as const;
+  const earliest = digital || branch === "extended" ? "2026-07" : "2025-07";
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month < earliest)
+    return { error: "Check the period. This notification may not apply." } as const;
+  if (month === earliest) {
+    const boundary = digital ? "2026-07-28" : branch === "extended" ? "2026-07-03" : "2025-07-10";
+    if (!validIsoDate(paymentDate) || !paymentDate.startsWith(month) || paymentDate < boundary)
+      return {error: "Check the payment or settlement date against " + boundary + " before applying this rule."} as const;
+  }
+  const [year, m] = month.split("-").map(Number);
+  const due = digital ? new Date(Date.UTC(year, m, 10)).toISOString().slice(0, 10) : null;
+  const share = roundHalfUp(amount * BigInt(percent), 100n);
+  const recorded = parseMoney(actual);
+  const comparison = !actual.trim() ? "" : recorded === null ? "Enter a valid non-negative amount in PKR."
+    : recorded === share ? "Amounts match. Verify deposit separately."
+    : recorded > share ? "Above preview by PKR " + formatPaisa(recorded - share)
+    : "Below preview by PKR " + formatPaisa(share - recorded);
+  return { percent, agent: formatPaisa(share), provider: formatPaisa(amount - share), due,
+    comparison, rounded: amount * BigInt(percent) % 100n !== 0n } as const;
+}
 /** 12-way arithmetic only; no legal rounding or installment timing is inferred. */
 export function calculatePraCapitalSplit(input: string): PraCapitalResult {
   const amount = parseMoney(input);
@@ -106,4 +142,48 @@ export function praConditionalDateReferences(start: string, end: string): PraDat
   const nextMonth = month === 12 ? 1 : month + 1;
   const prefix = `${nextYear}-${String(nextMonth).padStart(2, "0")}`;
   return { ok: true, annexC: `${prefix}-10`, payment: `${prefix}-15`, returnDate: `${prefix}-18` };
+}
+
+// Local scenarios only. Dates are civil dates, independent of the browser time zone.
+function praDateDay(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const ms = Date.parse(value + "T00:00:00Z");
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value ? ms / 86400000 : null;
+}
+
+export function praDelayEstimate(kind: "return" | "payment", due: string, actual: string,
+  tax = "", annualRate = "", relief = false) {
+  const start = praDateDay(due), finish = praDateDay(actual);
+  if (start === null || finish === null) return { error: "Enter valid due and actual dates." } as const;
+  const days = Math.max(0, finish - start);
+  if (kind === "return") {
+    const base = days ? 1000000n : 0n;
+    return { days, penalty: formatPaisa(base + BigInt(Math.max(0, days - 15)) * 20000n),
+      alternative: days > 15 ? formatPaisa(base + BigInt(days) * 20000n) : null } as const;
+  }
+  const principal = parseMoney(tax);
+  if (principal === null || principal === 0n) return { error: "Enter tax due above zero without penalties or commas." } as const;
+  const percent = roundHalfUp(principal * 5n, 100n);
+  const penalty = relief ? 0n : days <= 10 ? BigInt(days) * 50000n : percent > 1000000n ? percent : 1000000n;
+  const surchargeDays = Math.max(0, days - 16);
+  const rate = parseRate(annualRate);
+  const surcharge = !surchargeDays ? "0.00" : rate === null ? null :
+    formatPaisa(roundHalfUp(principal * (rate + 300n) * BigInt(surchargeDays), 3650000n));
+  return { days, penalty: formatPaisa(penalty), surchargeDays, surcharge } as const;
+}
+
+export function praLocationReview(origin: string, use: string, resident: string) {
+  const places = ["punjab", "province", "foreign"];
+  if (!places.includes(origin) || !places.includes(use) || !["yes","no"].includes(resident))
+    return "Confirm the supplying establishment, recipient residence and place of use. Collect the contract and delivery evidence before deciding.";
+  if (origin === "punjab") {
+    if (use === "foreign") return "Export review (section 4). Verify overseas delivery, use and foreign receipts through declared banking channels. Do not assume zero rating.";
+    if (use === "province") return "Cross-province supply. Check the supplying branch, destination rules, invoice tax and any other provincial return. Separate turnover for input review.";
+    return "Punjab provider review (sections 3 and 11). Check service classification, exemptions, registration and output tax on the invoice.";
+  }
+  if (use === "punjab" || resident === "yes") {
+    if (origin === "foreign") return "Imported service. Review recipient liability and reverse charge under sections 3, 4 and 11. Check consumption, franchise terms and deposit evidence.";
+    return "Interprovincial review. Check Punjab residence or use, tax already charged, supplier registration and recipient liability before recording any reverse charge.";
+  }
+  return "No Punjab connection identified from these answers. Verify branch activity, digital presence and destination evidence before excluding this supply.";
 }

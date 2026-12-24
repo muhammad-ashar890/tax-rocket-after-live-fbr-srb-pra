@@ -142,6 +142,25 @@ const countOf = (draftId) => prisma.praPreparationWorkpaper.count({ where: { dra
     assert.equal(purchaseRows[0].data.number, 'BILL-1');
     assert.equal(afterPurchase.workpapers.filter((item) => item.data.direction === 'SALES').length, 2, 'sales rows are untouched');
 
+    // Same-direction and within-file repeats warn but do not overwrite or
+    // silently discard records. Another direction is not a false match.
+    const repeatDraft = await prisma.praPreparationDraft.create({ data: { ...draftData, userId: a.id } });
+    assert.equal((await actions.savePraWorkpaperAction({ draftId: repeatDraft.id, kind: 'INVOICE', data: { direction: 'SALES', number: 'SAME-1', date: '2026-11-03' } })).success, true);
+    const repeatRows = [{...row1, 'Invoice number':'same-1'}, {...row1, 'Invoice number':' SAME-1 '}];
+    const repeatForm = formFor(repeatDraft.id, 'SALES', sheetFile(repeatRows, 'SALES'));
+    const preview = await actions.importPraInvoiceWorkpapersAction(repeatForm);
+    assert.equal(preview.success,false);assert.match(preview.error,/Nothing was imported/);assert.match(preview.repeatWarnings.join(' '),/already saved in this direction/);assert.match(preview.repeatWarnings.join(' '),/repeat a number within this file/);assert.equal(await countOf(repeatDraft.id),1);
+    // Another tab edits the invoice list after the preview; an old acceptance
+    // is not authority to import against the changed snapshot.
+    assert.equal((await actions.savePraWorkpaperAction({ draftId: repeatDraft.id, kind: 'INVOICE', data: { direction:'SALES', number:'OTHER', date:'2026-11-03' } })).success,true);
+    repeatForm.set('repeatFingerprint',preview.repeatFingerprint);
+    const changedPreview=await actions.importPraInvoiceWorkpapersAction(repeatForm);assert.equal(changedPreview.success,false);assert.notEqual(changedPreview.repeatFingerprint,preview.repeatFingerprint);assert.equal(await countOf(repeatDraft.id),2);
+    repeatForm.set('repeatFingerprint',changedPreview.repeatFingerprint);
+    const repeated=await actions.importPraInvoiceWorkpapersAction(repeatForm);
+    assert.equal(repeated.success,true);assert.equal(repeated.importedCount,2);assert.match(repeated.warnings.join(' '),/already saved in this direction/);assert.match(repeated.warnings.join(' '),/repeat a number within this file/);assert.equal(await countOf(repeatDraft.id),4);
+    const otherDirection = await actions.importPraInvoiceWorkpapersAction(formFor(repeatDraft.id, 'PURCHASE', sheetFile([row1], 'PURCHASE')));
+    assert.equal(otherDirection.success,true);assert.doesNotMatch(otherDirection.warnings.join(' '),/already saved in this direction/);
+
     // --- the per-draft cap fails closed ---------------------------------------
     await prisma.praPreparationWorkpaper.createMany({ data: Array.from({ length: 496 }, (unused, index) => ({ draftId: draftA.id, kind: 'INVOICE', schemaVersion: 3, data: { direction: 'SALES', number: `FILL-${index}`, date: '2026-11-09' } })) });
     assert.equal(await countOf(draftA.id), 499);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   Check,
@@ -329,11 +329,13 @@ export function WizardStepsRailCompact({
   items: StepsRailItem[];
   onItemClick?: (index: number) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expandedStep, setExpandedStep] = useState<number | null>(null);
   const currentIndex = Math.max(
     0,
     items.findIndex((item) => item.current),
   );
+  const expanded = expandedStep === currentIndex;
+  useEffect(() => setExpandedStep(null), [currentIndex]);
   const currentItem = items[currentIndex];
   const progressPct =
     items.length > 0 ? ((currentIndex + 1) / items.length) * 100 : 0;
@@ -342,15 +344,15 @@ export function WizardStepsRailCompact({
     <div className="rounded-2xl border bg-card p-3 shadow-sm">
       <button
         type="button"
-        onClick={() => setExpanded((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 text-left"
+        onClick={() => setExpandedStep(expanded ? null : currentIndex)}
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-amanah"
         aria-expanded={expanded}
       >
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">
             Step {currentIndex + 1} of {items.length}
           </p>
-          <p className="truncate text-sm font-semibold text-amanah">
+          <p className="break-words text-sm font-semibold text-amanah">
             {currentItem?.label}
           </p>
         </div>
@@ -390,12 +392,13 @@ export function WizardStepsRail({
   return (
     <nav aria-label="Wizard steps" className="space-y-1">
       {items.map((item, index) => {
-        const isClickable = Boolean(onItemClick) && (item.completed || item.canNavigate === true);
+        const isClickable = Boolean(onItemClick) && !item.current && (item.canNavigate ?? item.completed);
 
         const row = (
           <div
+            aria-current={item.current ? "step" : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
+              "flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
               // Only the little circle/checkmark badge gets the solid
               // dark-green (amanah) fill for completed steps — per
               // direct feedback, the row itself should NOT be fully
@@ -419,7 +422,7 @@ export function WizardStepsRail({
             >
               {item.completed ? <Check className="h-3.5 w-3.5" /> : index + 1}
             </span>
-            <span className="truncate">{item.label}</span>
+            <span className="min-w-0 break-words leading-snug">{item.completed && !item.current && <span className="sr-only">Completed: </span>}{item.label}</span>
           </div>
         );
 
@@ -429,7 +432,7 @@ export function WizardStepsRail({
               <button
                 type="button"
                 onClick={() => onItemClick?.(index)}
-                className="w-full text-left"
+                className="w-full rounded-lg text-left hover:bg-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amanah"
               >
                 {row}
               </button>

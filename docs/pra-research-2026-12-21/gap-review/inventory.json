@@ -1,0 +1,499 @@
+{
+  "summary": {
+    "archiveHash": "7b5b0c54f75e91528c5baa4ead0d6fd75e7acff00131afbb882817a51ff10365",
+    "files": 67,
+    "groups": {
+      "01_PRA_Manager_Research": 19,
+      "02_PRA_Final_Gap_Resolution": 20,
+      "03_Evidence_Downloads": 17,
+      "04_User_Review_Package_Extracted": 7,
+      "05_Generator_Scripts": 4
+    },
+    "rates": {
+      "VERIFIED": 67,
+      "CONDITIONAL": 5,
+      "CORRECTED": 3
+    },
+    "grades": {
+      "C": 75
+    },
+    "tests": {
+      "REQUIRES_LEGAL_REVIEW": 83,
+      "REQUIRES_PORTAL_VERIFICATION": 1,
+      "VERIFIED_ARITHMETIC_ONLY": 2,
+      "VERIFIED_LEGAL_EXPECTATION": 4
+    },
+    "issues": []
+  },
+  "inventory": [
+    {
+      "path": "01_PRA_Manager_Research/PRA_Bank_Reconciliation_Rules.md",
+      "bytes": 5136,
+      "sha256": "cf3cc42330a98d52e62633d0f23c23fe3412460d49dd78357f63b9c0b4f5c9cc"
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Calculation_Engine_Specification.md",
+      "bytes": 8955,
+      "sha256": "2b3447b1c4a9bfaabda5d7f92a57ad97baa887e22dd7a5605e99a6b9e2935703"
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Capital_Goods_Rules.md",
+      "bytes": 9964,
+      "sha256": "8f87325c8fc9e949959fde049ade9816de8c2ca0db6a0e5521252efe50e845d3"
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Complete_Combined.md",
+      "bytes": 449025,
+      "sha256": "dfee8f3ddd43e9686fbb27e1c30e0821058a21335123c2cc2ade7b6cd2dec21c"
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Consolidated_Handover_for_Coding_Agent.md",
+      "bytes": 6447,
+      "sha256": "4bd1753dfa3cb7a633040642afeea47e3b52f77e077056b8ae29e803b0a4b625"
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Digital_Collection_Rules.md",
+      "bytes": 6294,
+      "sha256": "57c3e338b4dd873a90dd0ce5253bf7b77ea5617feeee97a6ebb28f0230eff092"
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Implementation_Priority.md",
+      "bytes": 4231,
+      "sha256": "b1813f94771ff85d8a14b7104147ca28b28635ba508824b09c8abdf8c655e3d9"
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Input_Tax_Eligibility.md",
+      "bytes": 9226,
+      "sha256": "b9f87a35eb99e94496b97267bfed5041db76f4c1bad765ea4b0d74c632d44c01"
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Master_Research_Report.md",
+      "bytes": 9643,
+      "sha256": "2a5157c781b7a20225a1031d2a49f9b59e4dae6ed6b6846a270a35e67f28dd27"
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Regression_Test_Cases.json",
+      "bytes": 98720,
+      "sha256": "ae686c30157ba5040525a1bea353dfca0a880cde8623e402dca8e7001a2038bd",
+      "rows": 80,
+      "firstColumn": "test_id",
+      "distinctFirstColumn": 80
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Return_Field_Mapping.csv",
+      "bytes": 17852,
+      "sha256": "7c40e40f93286d2c6c585818f19f7624a086c3d5cac5db35128433bf175080ed",
+      "rows": 22,
+      "firstColumn": "return_section",
+      "distinctFirstColumn": 11
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Section_16C_16CC_Analysis.md",
+      "bytes": 16181,
+      "sha256": "822fdb31a8db96b8d1aaf982c17be8301895dfa6f4263a64dc6dad6a205cddbb"
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Service_Rates.csv",
+      "bytes": 83029,
+      "sha256": "f547e3d0cdb4374df8e042bd3005108609ebb2d3a79c1a91e4d7081409707c45",
+      "rows": 75,
+      "firstColumn": "service_code",
+      "distinctFirstColumn": 75
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Service_Rates.json",
+      "bytes": 130431,
+      "sha256": "be05f9f59188251ea78e45a54151b225f3013547bc0934b20e688c004bd2b855",
+      "rows": 75,
+      "firstColumn": "service_code",
+      "distinctFirstColumn": 75
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Source_Register.csv",
+      "bytes": 11150,
+      "sha256": "6ac4393b2757fd5ac39a6d98fa43ed747b2205633a0bb28ecc0a0d005b4d323f",
+      "rows": 23,
+      "firstColumn": "source_id",
+      "distinctFirstColumn": 23
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Unresolved_Questions.md",
+      "bytes": 5207,
+      "sha256": "16eb8a3566dc65cf380b43a7c2100b35453a427981d2dfb6cf59cfe514170cdd"
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Verified_Legal_Sources.md",
+      "bytes": 5077,
+      "sha256": "a6524c3ec1a750f9ae8b13fad8720dfa483b9f930656e836fd84f307450b66c9"
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Withholding_Decision_Table.csv",
+      "bytes": 9221,
+      "sha256": "46d9220e159ba8a3aebf477df676790a853cb49d8dda211f844c7a92c193ef9b",
+      "rows": 20,
+      "firstColumn": "test_id",
+      "distinctFirstColumn": 20
+    },
+    {
+      "path": "01_PRA_Manager_Research/PRA_Withholding_Rules.md",
+      "bytes": 9010,
+      "sha256": "7a4f78f8871ec93868ee1ea2718ceb846aa679b45ec04141f06d37e78a01b34a"
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_16C_16CC_Final_Analysis.md",
+      "bytes": 5868,
+      "sha256": "c4bb8aee0b18abeecfba79f27855b36bc0aabfdb43c2ec862082db3dc1e38083"
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Authenticated_Portal_Checklist.md",
+      "bytes": 4874,
+      "sha256": "fd989fa50719cf2b56ff7676efa653c28817f37358a134afbb1ad6f70d3e93b5"
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_COMPLETE_FINAL_HANDOVER.md",
+      "bytes": 534576,
+      "sha256": "943a5edd37cc900e920cf871bd155e972b619e534672d03063adf6a7f62dc27e"
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Capital_Asset_Lifecycle.md",
+      "bytes": 5644,
+      "sha256": "eb449b017cd58cb637d8f8719bf9f2103352f3a18fd407806b15be835e3460c5"
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Carry_Forward_and_Refund_Rules.md",
+      "bytes": 5034,
+      "sha256": "1f6dc9bf0ea29587a981ac2aafecd97187dca5c3670ae4a583ed8d30c4885a1d"
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Current_Legislative_Matrix.csv",
+      "bytes": 24200,
+      "sha256": "55935a2eb9668c3618394ce167a89321e344b2934f9f931cf5d9574d23135980",
+      "rows": 39,
+      "firstColumn": "provision",
+      "distinctFirstColumn": 39
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Deadlines_and_Penalties.csv",
+      "bytes": 3149,
+      "sha256": "7301b6d23da849dd4993fbe15fff6cb7ebc7fa740ceac93c280e3d6a171d4ad1",
+      "rows": 14,
+      "firstColumn": "obligation",
+      "distinctFirstColumn": 14
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Digital_Collection_Corrected.csv",
+      "bytes": 11881,
+      "sha256": "33ec58f8c171e7993f4699f278891647b707a1e5ff2c16d42de77a25a10c6e9e",
+      "rows": 14,
+      "firstColumn": "serial_no",
+      "distinctFirstColumn": 14
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_FINAL_RESEARCH_PACKAGE.zip",
+      "bytes": 151660,
+      "sha256": "eefabd3b07fa7314e9c5bccb70a3fa69cd0bfa9cf64e29b9080ca5717c3880e5",
+      "identicalFiles": 19
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Final_Gap_Resolution_Report.md",
+      "bytes": 11778,
+      "sha256": "20c0743a8dee7463e76f10a099bf12b71bf6fdc3f48289bbe6ac76181b382f80"
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Implementation_Ready_Rules.json",
+      "bytes": 14347,
+      "sha256": "204b971760bb418cf6c9de9429da4e0bda5d17e1b25237b3548a031a37a62f7b",
+      "rows": 12,
+      "firstColumn": "rule_id",
+      "distinctFirstColumn": 12
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Jurisdiction_Decision_Tree.md",
+      "bytes": 4027,
+      "sha256": "4876451ea5b61261ff53b181bbb79201b50a13c516ce81ee2228b993d189cd4b"
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_New_Findings_vs_Previous_Research.md",
+      "bytes": 4688,
+      "sha256": "8350c82a496993babda2c85ee1fff3d02b96a0724ef16f16c2739175fb5627d4"
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Regression_Tests_Corrected.json",
+      "bytes": 130178,
+      "sha256": "75ba14d8918c2a99f9b477158a1681f0ba93193d0e31db88fad8d834830ec98d",
+      "rows": 90,
+      "firstColumn": "test_id",
+      "distinctFirstColumn": 90
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Remaining_Evidence_Required.md",
+      "bytes": 3522,
+      "sha256": "0c348f1cc59a0aefff14e2c913eae56715641bcc3b8b812c838b40a909181207"
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Return_Field_Mapping_Corrected.csv",
+      "bytes": 25181,
+      "sha256": "b705d908600b220c79f5212a011a268e72295205f31f4ced802731a5d54a5ae5",
+      "rows": 25,
+      "firstColumn": "return_section",
+      "distinctFirstColumn": 12
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Service_Rates_Corrected.csv",
+      "bytes": 99117,
+      "sha256": "41c21de5d2841d3d5e16e1c2fdf4618c6e85fc9d6e08abfb1402a5b8ce13c5f6",
+      "rows": 75,
+      "firstColumn": "service_code",
+      "distinctFirstColumn": 75
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Service_Rates_Corrected.json",
+      "bytes": 150229,
+      "sha256": "d3482cd1e2332069d92ee50d6a3aba78c09e4ee90d0432041f24c683db1ea24f",
+      "rows": 75,
+      "firstColumn": "service_code",
+      "distinctFirstColumn": 75
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Verified_Source_Register.csv",
+      "bytes": 14329,
+      "sha256": "c2d651f09fe052c8d6343e5467b671725c97d2336ace350f4071fa12d5232594",
+      "rows": 29,
+      "firstColumn": "source_id",
+      "distinctFirstColumn": 29
+    },
+    {
+      "path": "02_PRA_Final_Gap_Resolution/PRA_Withholding_Corrected.csv",
+      "bytes": 13427,
+      "sha256": "e8d479dca3d2f7f65ff749ce4b383ac3f7cbf453eed0d491ffec40c647aa49e0",
+      "rows": 25,
+      "firstColumn": "test_id",
+      "distinctFirstColumn": 25
+    },
+    {
+      "path": "03_Evidence_Downloads/PSTSA_17th.pdf",
+      "bytes": 2449072,
+      "sha256": "51c99e12561b40245858b08f2995f51a7b1da1540fb10bca2c6c18242648918a"
+    },
+    {
+      "path": "03_Evidence_Downloads/extracted/full_text.txt",
+      "bytes": 1171376,
+      "sha256": "dcefa4dda174334ebe643a1e79f260604573e03a2d383f2a073d5539d0f9d7d2"
+    },
+    {
+      "path": "03_Evidence_Downloads/extracted/p285-305_adjustment.txt",
+      "bytes": 27086,
+      "sha256": "54b9eb1572ba22a065464ecb431735e5d61d6133217935bda4b2ea559f533c81"
+    },
+    {
+      "path": "03_Evidence_Downloads/extracted/p400-425_withholding.txt",
+      "bytes": 41588,
+      "sha256": "70900f0e7a5d3014de5e6dfe13400d8726d4243d757fd79cf5e52bad0caaad2f"
+    },
+    {
+      "path": "03_Evidence_Downloads/extracted/p555-580_digital.txt",
+      "bytes": 56402,
+      "sha256": "7360eecbd847b212cf4b84da76683ff9b05117ead4bbf4d83cb35ad4d9ea965f"
+    },
+    {
+      "path": "03_Evidence_Downloads/extracted/p92-104_16series.txt",
+      "bytes": 27368,
+      "sha256": "d6c4225e1fc659b54f902162d0bf534352a3ba3f395aa5e8df4153c80343659f"
+    },
+    {
+      "path": "03_Evidence_Downloads/extracted/second_schedule.txt",
+      "bytes": 93869,
+      "sha256": "c0744c7454cfd30b78090bc03a9cccb21ee17b23ef624996cc1283b06b8cee89"
+    },
+    {
+      "path": "03_Evidence_Downloads/iris_faq.pdf",
+      "bytes": 841448,
+      "sha256": "eac6d40655b92765c217ba40b3a8cbbd34d4e201f3e73e2dbf0c0459d843fa1c"
+    },
+    {
+      "path": "03_Evidence_Downloads/iris_faq_text.txt",
+      "bytes": 18022,
+      "sha256": "c95f1fe5ff749bb81808f8eb42c1bf348f0b723bbf2f30fa9786bc0817df30da"
+    },
+    {
+      "path": "03_Evidence_Downloads/iris_manual_v4.pdf",
+      "bytes": 3011635,
+      "sha256": "278093f367b878f6d2e04d11bf51b968f8c9fc63a3efc6ba418898db9b883dca"
+    },
+    {
+      "path": "03_Evidence_Downloads/iris_manual_v4_text.txt",
+      "bytes": 56661,
+      "sha256": "5eb22393f1cbcf0e81e17c47d387a4aa809262fc73a188101994b974126d1a0d"
+    },
+    {
+      "path": "03_Evidence_Downloads/templates/Annex_D(Template).xlsm",
+      "bytes": 151070,
+      "sha256": "74f8255cf03b95e8b215483008c2d31dbd39f547ae41e950f60da207f3c5a9a3",
+      "sheets": [
+        {
+          "id": "Annex_D",
+          "range": "A1:AJ7",
+          "hidden": 0
+        },
+        {
+          "id": "REFERENCES",
+          "range": "B2:R1326",
+          "hidden": 1
+        }
+      ]
+    },
+    {
+      "path": "03_Evidence_Downloads/templates/Purchase_Invoice_Template_latest_pra.xlsm",
+      "bytes": 214230,
+      "sha256": "03ecaa74b9dc446922153f47919829223a903c8000bdb90ebd3593b1c3318b61",
+      "sheets": [
+        {
+          "id": "PURCHASE_INVOICES",
+          "range": "A1:AM7",
+          "hidden": 0
+        },
+        {
+          "id": "REFERENCES",
+          "range": "B2:T2737",
+          "hidden": 1
+        }
+      ]
+    },
+    {
+      "path": "03_Evidence_Downloads/templates/Sales_Invoice_Template_latest_pra_CA.xlsm",
+      "bytes": 154922,
+      "sha256": "11a94178c9cd542a6ec5b8635328432268c0ab43d844123bb8b5d4bd27839b72",
+      "sheets": [
+        {
+          "id": "SALES_INVOICES",
+          "range": "A1:AM7",
+          "hidden": 0
+        },
+        {
+          "id": "REFERENCES",
+          "range": "B2:U1416",
+          "hidden": 1
+        }
+      ]
+    },
+    {
+      "path": "03_Evidence_Downloads/templates/collecting_agent_bank_14a_template.xlsm",
+      "bytes": 143804,
+      "sha256": "9a74a6f4c1c4924388461a1aefa6a577e3fc5194eb82caadae0bb15434ff49fe",
+      "sheets": [
+        {
+          "id": "Collecting_Agent",
+          "range": "A1:AJ7",
+          "hidden": 0
+        },
+        {
+          "id": "REFERENCES",
+          "range": "B2:T1326",
+          "hidden": 1
+        }
+      ]
+    },
+    {
+      "path": "03_Evidence_Downloads/templates/collecting_agent_template.xlsm",
+      "bytes": 144341,
+      "sha256": "e93d9152cf5beb0f1d646598de505791350485926ee9c8fa2038c8e8c59b59eb",
+      "sheets": [
+        {
+          "id": "Collecting_Agent",
+          "range": "A1:AF7",
+          "hidden": 0
+        },
+        {
+          "id": "REFERENCES",
+          "range": "B2:T1326",
+          "hidden": 1
+        }
+      ]
+    },
+    {
+      "path": "03_Evidence_Downloads/templates/ePayment_STWH_Import_Template.xls",
+      "bytes": 36352,
+      "sha256": "d5d880949e3c78d369d87f35b429981985c4c6333a35d8677d464f0e297ba445",
+      "sheets": [
+        {
+          "id": "Withholdee",
+          "range": "A1:I136",
+          "hidden": 0
+        }
+      ]
+    },
+    {
+      "path": "04_User_Review_Package_Extracted/README.md",
+      "bytes": 8575,
+      "sha256": "1779389857dc7ff219d3b05a2ec1cff996a4914a5ad660a2479d28de0e08a394"
+    },
+    {
+      "path": "04_User_Review_Package_Extracted/fields-candidate.csv",
+      "bytes": 17833,
+      "sha256": "99694358175993e17498415f73c0a3653f8fe9dd90d97d14c65ecdb623167bf6",
+      "rows": 22,
+      "firstColumn": "return_section",
+      "distinctFirstColumn": 11
+    },
+    {
+      "path": "04_User_Review_Package_Extracted/rates-candidate.csv",
+      "bytes": 82957,
+      "sha256": "555259542883f3de2735436a9d63194c320abf3064423885aff4998d3ac342e5",
+      "rows": 75,
+      "firstColumn": "service_code",
+      "distinctFirstColumn": 75
+    },
+    {
+      "path": "04_User_Review_Package_Extracted/rates-candidate.json",
+      "bytes": 130431,
+      "sha256": "be05f9f59188251ea78e45a54151b225f3013547bc0934b20e688c004bd2b855",
+      "rows": 75,
+      "firstColumn": "service_code",
+      "distinctFirstColumn": 75
+    },
+    {
+      "path": "04_User_Review_Package_Extracted/sources-candidate.csv",
+      "bytes": 11130,
+      "sha256": "467b7d9f5bf6fa824b279c116bf8f109e99eb571c8b876d7469a6229720488e5",
+      "rows": 23,
+      "firstColumn": "source_id",
+      "distinctFirstColumn": 23
+    },
+    {
+      "path": "04_User_Review_Package_Extracted/tests-candidate.json",
+      "bytes": 98720,
+      "sha256": "ae686c30157ba5040525a1bea353dfca0a880cde8623e402dca8e7001a2038bd",
+      "rows": 80,
+      "firstColumn": "test_id",
+      "distinctFirstColumn": 80
+    },
+    {
+      "path": "04_User_Review_Package_Extracted/withholding-candidate.csv",
+      "bytes": 9204,
+      "sha256": "a192b4b99689e18124fc3654bdc5d5366330f11e150c3536eb95896c7ef1bdcd",
+      "rows": 20,
+      "firstColumn": "test_id",
+      "distinctFirstColumn": 20
+    },
+    {
+      "path": "05_Generator_Scripts/gen_data.py",
+      "bytes": 53006,
+      "sha256": "e0db4f7182d7352551da7dd0ba10c339c719921cf4d4c5c8cedd3073fc3c87f8"
+    },
+    {
+      "path": "05_Generator_Scripts/gen_tests.py",
+      "bytes": 13634,
+      "sha256": "66e07fcffcefd88a75808722417d979f37576876582fcd976d75778cdc226618"
+    },
+    {
+      "path": "05_Generator_Scripts/gen_final_data.py",
+      "bytes": 44055,
+      "sha256": "f820150e0a7bc14752210eb3ec6b50217fd78debfa9f8344c94a2ec16d9b2be3"
+    },
+    {
+      "path": "05_Generator_Scripts/gen_rules.py",
+      "bytes": 8497,
+      "sha256": "4ffa7a0d780e344140da32d7ad3528fd7d5432378a83abda0930b73998e86b9e"
+    }
+  ]
+}

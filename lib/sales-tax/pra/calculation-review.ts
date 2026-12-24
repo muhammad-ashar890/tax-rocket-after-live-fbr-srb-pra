@@ -30,6 +30,9 @@ export function calculationReviewHints(items: readonly PraWorkpaper[], periodSta
       if (!item.data.serviceCode || !item.data.classificationSource) messages.push("Classification code or review source missing; no applicable rate or exception can be established from this record.");
       if (item.data.direction === "SALES" && !item.data.paymentMethod) messages.push("Payment method not recorded; some historical reduced-rate categories depended on payment method. Do not infer a rate.");
       if (item.data.direction === "PURCHASE") {
+        if (item.data.utilityReview === "MISSING") messages.push("Utility bill lacks premises or consumption support. Review before including input.");
+        if (item.data.supplierDeposit === "UNPAID" || item.data.supplierDeposit === "MISSING") messages.push("Supplier deposit unpaid or unsupported. Check evidence before claiming.");
+        if (item.data.bankReview === "MISSING") messages.push("Review cash or missing bank evidence against monthly supplier payments.");
         messages.push("Review taxable-business use, supplier deposit, invoice age, restrictions and applicable reduced-rate conditions; this record cannot establish credit eligibility.");
         if (item.data.supplierAtl === "REPORTED_INACTIVE") messages.push("Supplier recorded as inactive: check the relevant period and authority records before assuming any credit. This is not a portal check.");
         else if (!item.data.supplierAtl || item.data.supplierAtl === "UNKNOWN") messages.push("Supplier active-taxpayer status is unknown or unchecked; review the relevant period and source.");

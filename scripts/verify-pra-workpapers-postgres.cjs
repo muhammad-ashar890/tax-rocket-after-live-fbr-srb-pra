@@ -34,6 +34,7 @@ const existing = load('app/actions/sales-tax-pra-preparation.ts', {
   '@/lib/sales-tax/pra/local-bank-csv': { PRA_BANK_REVIEW_CATEGORIES: [] },
   '@/lib/sales-tax/pra/evidence-crypto': {}, '@/lib/sales-tax/pra/evidence-extract': {},
   '@/lib/sales-tax/pra/upload-guard': {},
+  '@/lib/sales-tax/pra/bank-statement-xlsx': {},
   '@/lib/sales-tax/pra/review-token': reviewToken,
   '@/lib/sales-tax/pra/types': { PRA_EVIDENCE_CATEGORIES: ['SALES', 'PURCHASES', 'WITHHOLDING', 'TAX_PAYMENT', 'REFUND', 'OTHER'] },
 });
@@ -111,7 +112,23 @@ const invoice = { direction: 'SALES', number: 'TEST-INVOICE', date: '2026-11-12'
     assert.ok(events.length >= 3); assert.doesNotMatch(JSON.stringify(events), /TEST-INVOICE|100\.00|16\.00/);
     assert.equal((await existing.deletePraPreparationDraftAction(draftA.id)).success, true);
     assert.equal(await prisma.praPreparationWorkpaper.count({ where: { draftId: draftA.id } }), 0);
-    console.log('PRA PostgreSQL integration passed: ownership, link isolation, concurrent revisions/limit, review reset, deletion cascade and audit rollback.');
+    const source = await prisma.praPreparationDraft.create({ data: { ...draftData, userId:a.id } });
+    const target = await prisma.praPreparationDraft.create({ data: { ...draftData, userId:a.id, periodStart:new Date('2026-12-01'),periodEnd:new Date('2026-12-31') } });
+    const carry = {ledger:'carry',track:'unused',originMonth:'2026-11',annexureName:'Balance A',opening:'100.01',added:'3',used:'2',removed:'0'};
+    assert.ok((await actions.savePraWorkpaperAction({draftId:source.id, kind:'ANNEXURE_NOTE',data:carry})).success);
+    const preview = await actions.transferPraCarryAction(target.id);
+    assert.ok(preview.success,preview.error);
+    assert.equal(preview.entries[0].opening,'101.01');
+    const copies = await Promise.all([1,2].map(()=>actions.transferPraCarryAction(target.id,preview.token)));
+    assert.equal(copies.filter(c=>c.success).length,1);
+    assert.equal((await actions.transferPraCarryAction(target.id)).skipped,1);
+    const purchase = {...invoice,direction:'PURCHASE',supplyOrigin:'foreign',serviceUse:'punjab',punjabResident:'yes',utilityReview:'OTHER',supplierDeposit:'MISSING'};
+    assert.ok((await actions.savePraWorkpaperAction({draftId:target.id,kind:'INVOICE',data:purchase})).success);
+    const saved = (await actions.listPraWorkpapersAction(target.id)).workpapers;
+    assert.equal(saved.length,2);
+    assert.equal(saved.find(r=>r.kind==='INVOICE').data.supplyOrigin,'foreign');
+    assert.equal(saved.find(r=>r.kind==='ANNEXURE_NOTE').data.opening,'101.01');
+    console.log('PRA PostgreSQL integration passed: ownership, concurrent revisions/limit, review reset, deletion, audit rollback, concurrent transfer and jurisdiction reload.');
   } finally {
     if (a) await prisma.user.deleteMany({ where: { id: a.id } });
     if (b) await prisma.user.deleteMany({ where: { id: b.id } });

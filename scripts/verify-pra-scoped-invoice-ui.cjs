@@ -15,8 +15,8 @@ const work=load('lib/sales-tax/pra/workpapers.ts');const arithmetic=load('lib/sa
 const Icon=()=>React.createElement('svg',{'data-icon':'true'});
 const icons={Download:Icon,FileSpreadsheet:Icon,Loader2:Icon,Paperclip:Icon,Pencil:Icon,Plus:Icon,Trash2:Icon,Upload:Icon,FileSearch:Icon,ShieldCheck:Icon};
 const Button=(props)=>React.createElement('button',{type:props.type??'button',disabled:props.disabled,onClick:props.onClick,className:props.className,'aria-label':props['aria-label']},props.children);
-let saved=[{id:'s',kind:'INVOICE',data:{direction:'SALES',number:'SALE-1',date:'2024-02-01',counterparty:'Buyer One',value:'1000.00',tax:'150.00'},revision:1,evidenceId:null},{id:'p',kind:'INVOICE',data:{direction:'PURCHASE',number:'BUY-1',date:'2024-02-01'},revision:1,evidenceId:null},{id:'w',kind:'WITHHOLDING',data:{invoiceNumber:'WITHHELD'},revision:1,evidenceId:null}], lastInput, lastImport, dirty=[], busy=[], failNextSave=false, listFail=false, changed=0;
-const actions={listPraWorkpapersAction:async()=>listFail?({success:false,error:'Could not load the complete invoice list.'}):({success:true,workpapers:saved.slice()}),savePraWorkpaperAction:async(input)=>{lastInput=input;if(failNextSave){failNextSave=false;return{success:false,error:'Synthetic save failed'};}const parsed=work.validatePraWorkpaper(input.kind,input.data);if(!parsed.ok)return{success:false,error:parsed.error};saved.push({id:`added-${saved.length}`,kind:input.kind,data:parsed.data,revision:1,evidenceId:input.evidenceId});return{success:true};},deletePraWorkpaperAction:async()=>({success:true}),importPraInvoiceWorkpapersAction:async(form)=>{lastImport={draftId:form.get('draftId'),direction:form.get('direction')};return{success:true,importedCount:2,skippedBlankRows:1,skippedCommentRows:3,warnings:['Row 2 — Invoice date: date read as day/month/year and converted to YYYY-MM-DD. Check it against the original document.','Skipped template note row(s): 2, 3, 4.']};}};
+let saved=[{id:'s',kind:'INVOICE',data:{direction:'SALES',number:'SALE-1',date:'2024-02-01',counterparty:'Buyer One',value:'1000.00',tax:'150.00'},revision:1,evidenceId:null},{id:'p',kind:'INVOICE',data:{direction:'PURCHASE',number:'BUY-1',date:'2024-02-01'},revision:1,evidenceId:null},{id:'w',kind:'WITHHOLDING',data:{invoiceNumber:'WITHHELD'},revision:1,evidenceId:null}], lastInput, lastImport, dirty=[], busy=[], failNextSave=false, listFail=false, changed=0, duplicatePreview=false, importCalls=0;
+const actions={listPraWorkpapersAction:async()=>listFail?({success:false,error:'Could not load the complete invoice list.'}):({success:true,workpapers:saved.slice()}),savePraWorkpaperAction:async(input)=>{lastInput=input;if(failNextSave){failNextSave=false;return{success:false,error:'Synthetic save failed'};}const parsed=work.validatePraWorkpaper(input.kind,input.data);if(!parsed.ok)return{success:false,error:parsed.error};saved.push({id:`added-${saved.length}`,kind:input.kind,data:parsed.data,revision:1,evidenceId:input.evidenceId});return{success:true};},deletePraWorkpaperAction:async()=>({success:true}),importPraInvoiceWorkpapersAction:async(form)=>{importCalls++;lastImport={draftId:form.get('draftId'),direction:form.get('direction'),repeatFingerprint:form.get('repeatFingerprint')};if(duplicatePreview && !form.get('repeatFingerprint'))return{success:false,error:'Possible repeated invoices need your review. Nothing was imported.',rowErrors:[],repeatFingerprint:'a'.repeat(64),repeatWarnings:['Possible repeated invoice; review the source.']};return{success:true,importedCount:2,skippedBlankRows:1,skippedCommentRows:3,warnings:['Row 2 — Invoice date: date read as day/month/year and converted to YYYY-MM-DD. Check it against the original document.','Skipped template note row(s): 2, 3, 4.']};}};
 // Real document component with mocked upload/extraction actions: this exercises
 // pending-file signalling all the way into the invoice form and wizard callback.
 const extractMap=load('lib/sales-tax/pra/invoice-extract-map.ts',{'./workpapers':work});
@@ -24,7 +24,7 @@ let uploadFailed=false,uploadCalls=0;
 const uploaded={id:'ev-synthetic',category:'SALES',fileName:'synthetic.pdf',mimeType:'application/pdf',sizeBytes:1,createdAt:'2024-02-01',downloadUrl:'/synthetic'};
 const prep={uploadPraPreparationEvidenceAction:async()=>{uploadCalls++;return uploadFailed?{success:false,error:'Synthetic upload failed'}:{success:true,evidence:uploaded};},extractPraEvidenceFieldsAction:async()=>({success:false,error:'Not requested'})};
 const documentPanel=load('components/tax/sales-tax/pra/pra-invoice-document.tsx',{'@/app/actions/sales-tax-pra-preparation':prep,'@/components/ui/button':{Button},'lucide-react':icons,'@/lib/utils':{cn:(...parts)=>parts.filter(Boolean).join(' ')},'@/lib/sales-tax/pra/invoice-extract-map':extractMap}).PraInvoiceDocument;
-const {PraManualWorkpapers}=load('components/tax/sales-tax/pra/pra-manual-workpapers.tsx',{'@/app/actions/sales-tax-pra-workpapers':actions,'@/lib/sales-tax/pra/workpapers':work,'@/lib/sales-tax/pra/invoice-arithmetic':arithmetic,'@/lib/sales-tax/pra/workpaper-export':{buildPraWorkpaperCsv:()=>'csv'},'@/components/ui/button':{Button},'lucide-react':icons,'@/lib/utils':{cn:(...parts)=>parts.filter(Boolean).join(' ')},'@/lib/sales-tax/pra/invoice-sheet':{buildPraInvoiceImportTemplate:(direction)=>`template:${direction}`,MAX_PRA_IMPORT_ROWS:500},'@/components/tax/sales-tax/srb/srb-entry-field':load('components/tax/sales-tax/srb/srb-entry-field.tsx'),'/pra-invoice-document':{PraInvoiceDocument:documentPanel},'./pra-invoice-document':{PraInvoiceDocument:documentPanel}});
+const {PraManualWorkpapers}=load('components/tax/sales-tax/pra/pra-manual-workpapers.tsx',{'@/app/actions/sales-tax-pra-workpapers':actions,'@/lib/sales-tax/pra/scenario-tools':load('lib/sales-tax/pra/scenario-tools.ts'),'@/lib/sales-tax/pra/workpapers':work,'@/lib/sales-tax/pra/invoice-arithmetic':arithmetic,'@/lib/sales-tax/pra/workpaper-export':{buildPraWorkpaperCsv:()=>'csv'},'@/components/ui/button':{Button},'lucide-react':icons,'@/lib/utils':{cn:(...parts)=>parts.filter(Boolean).join(' ')},'@/lib/sales-tax/pra/invoice-sheet':{buildPraInvoiceImportTemplate:(direction)=>`template:${direction}`,MAX_PRA_IMPORT_ROWS:500},'@/components/tax/sales-tax/srb/srb-entry-field':load('components/tax/sales-tax/srb/srb-entry-field.tsx'),'/pra-invoice-document':{PraInvoiceDocument:documentPanel},'./pra-invoice-document':{PraInvoiceDocument:documentPanel}});
 function setInput(el,value){const proto=el.tagName==='SELECT'?window.HTMLSelectElement.prototype:window.HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(el,value);el.dispatchEvent(new window.Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));}
 // SrbEntryField links label -> control with htmlFor, like the SRB entries step.
 const field=(name)=>{const label=[...document.querySelectorAll('label')].find(x=>x.textContent.trim().replace(/\s*\*$/,'')===name);assert.ok(label,`no field labelled ${name}`);const control=document.getElementById(label.getAttribute('for'));assert.ok(control,`no control wired to ${name}`);return control;};
@@ -71,6 +71,15 @@ const byLabel=(label)=>document.querySelector(`[aria-label="${label}"]`);
  assert.match(document.body.textContent,/Existing rows were kept; nothing was replaced or deleted/);
  assert.match(document.body.textContent,/Row 2 — Invoice date/,'format warnings are surfaced');
  assert.ok(changed>=1,'the parent learns that saved records changed, so the review marker goes stale');
+ // Duplicate preview requires a real user decision; cancel never retries.
+ duplicatePreview=true;window.confirm=()=>false;const callsBeforeCancel=importCalls;
+ await act(async()=>importInput.dispatchEvent(new window.Event('change',{bubbles:true})));
+ assert.equal(importCalls,callsBeforeCancel+1);assert.match(document.body.textContent,/Import cancelled. No invoices were changed/);
+ window.confirm=()=>true;const callsBeforeAccept=importCalls;
+ await act(async()=>importInput.dispatchEvent(new window.Event('change',{bubbles:true})));
+ assert.equal(importCalls,callsBeforeAccept+2);assert.equal(lastImport.repeatFingerprint,'a'.repeat(64));assert.match(document.body.textContent,/Imported 2 sales invoice/);
+ duplicatePreview=false;
+
 
  // --- open the form and type -------------------------------------------------
  await act(async()=>byText('Add a sales invoice').click());
@@ -89,7 +98,7 @@ const byLabel=(label)=>document.querySelector(`[aria-label="${label}"]`);
  await selectFile();await act(async()=>byText('Clear selected file').click());assert.equal(dirty.at(-1),false,'clearing file restores clean state');
  const details=document.querySelector('[data-pra-extra-details]');assert.ok(details);assert.equal(details.open,false,'additional details start collapsed');
  assert.ok(details.contains(field('Service code from source (if known)')));assert.equal(details.contains(field('Invoice number')),false,'essential fields remain visible');
- const labels=work.PRA_WORKPAPER_FIELDS.INVOICE.filter(f=>f.key!=='direction').map(f=>f.label);for(const label of labels)assert.ok(field(label),`all invoice fields remain present: ${label}`);
+ const labels=work.PRA_WORKPAPER_FIELDS.INVOICE.filter(f=>f.key!=='direction'&&!work.PRA_PURCHASE_CHECKS.includes(f.key)).map(f=>f.label);for(const label of labels)assert.ok(field(label),`all invoice fields remain present: ${label}`);
  await act(async()=>{details.open=true;setInput(field('Service code from source (if known)'),'SVC-TEST');});
  await act(async()=>{details.open=false;});assert.match(details.textContent,/details entered/);assert.equal(field('Service code from source (if known)').value,'SVC-TEST','collapsing details preserves unsaved form data');
 
@@ -160,12 +169,21 @@ const byLabel=(label)=>document.querySelector(`[aria-label="${label}"]`);
  assert.equal(document.body.textContent.includes('No purchase invoices recorded yet'),false,'a step with rows shows the table, not the empty state');
  assert.doesNotMatch(document.body.textContent,/SALE-1|SALE-2|WITHHELD/);
  await act(async()=>byText('Add a purchase invoice').click());
+ for(const f of work.PRA_WORKPAPER_FIELDS.INVOICE.filter(f=>work.PRA_PURCHASE_CHECKS.includes(f.key)))assert.ok(field(f.label));
  const purchaseGroup=field('Return grouping (your selection)');assert.equal([...purchaseGroup.options].some(o=>o.value==='EXPORT_SERVICE'),false);assert.equal([...purchaseGroup.options].some(o=>o.value==='IMPORTED_GOODS'),true);await act(async()=>setInput(purchaseGroup,'IMPORTED_GOODS'));
  await act(async()=>{setInput(field('Invoice number'),'BUY-2');setInput(field('Invoice date'),'2024-02-15');});
  await act(async()=>document.querySelector('[data-pra-invoice-form]').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));
  assert.equal(lastInput.data.direction,'PURCHASE');assert.equal(lastInput.data.returnGroup,'IMPORTED_GOODS'); assert.equal(dirty.at(-1),false);
 
  // --- legacy modes are untouched ----------------------------------------------
+ await render({key:'linkedPurchase',invoiceDirection:'PURCHASE',initialInvoiceId:'p'});
+ assert.equal(field('Invoice number').value,'BUY-1');
+ await act(async()=>{setInput(field('Supplying establishment'),'foreign');setInput(field('Place of use or termination'),'punjab');setInput(field('Punjab resident recipient?'),'yes')});
+ assert.match(document.body.textContent,/Imported service/);
+ await act(async()=>document.querySelector('[data-pra-invoice-form]').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));
+ assert.equal(lastInput.data.supplyOrigin,'foreign');
+ assert.equal(lastInput.data.serviceUse,'punjab');
+ assert.equal(lastInput.data.punjabResident,'yes');
  await render({key:'noninvoice',nonInvoiceOnly:true});
  assert.match(document.body.textContent,/Withholding, annexure and portal-evidence workpapers/);
  assert.match(document.body.textContent,/WITHHELD/);

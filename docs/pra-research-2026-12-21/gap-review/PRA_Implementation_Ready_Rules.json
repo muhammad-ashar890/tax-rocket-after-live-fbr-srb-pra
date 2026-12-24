@@ -1,0 +1,310 @@
+{
+ "rules": [
+  {
+   "rule_id": "PRA-16A-AGGREGATE",
+   "description": "Banking channel aggregate >Rs.50,000 same person same period (excl utilities); credit within 180 days",
+   "applicable_taxpayer_types": "Registered buyers",
+   "applicable_service_categories": "All taxable purchases",
+   "required_inputs": "payments[] per supplier per period (incl tax), utility flag, invoice dates",
+   "preconditions": "Buyer registered",
+   "formula": "IF sum(payments to same person in period, excl utilities) > 5,000,000 paisa THEN all must be banking-channel; credit transfers <=180 days from invoice",
+   "calculation_order": "1 eligibility gate before s.16B",
+   "exceptions": "Utilities excluded; amounts <= threshold exempt from channel rule",
+   "effective_start": "2022-07-01",
+   "effective_end": null,
+   "blocking_conditions": [
+    "non-banking payment above aggregate"
+   ],
+   "warning_conditions": [
+    "payment >120 days unpaid (180d clock)"
+   ],
+   "required_evidence": "Instrument refs + both bank statements (online/card verifiability)",
+   "legal_source_id": "SRC-24 s.16A p.96",
+   "source_url": "https://sldsystempk.com/view/uploads/documents/updated_laws/THE-PUNJAB-SALES-TAX-ON-SERVICES-ACT-2012-17th-Edition-2026-2027.pdf",
+   "regression_tests": [
+    "PRA-090"
+   ],
+   "verification_status": "VERIFIED_CONTENT_C"
+  },
+  {
+   "rule_id": "PRA-R3-APPORTION-2025",
+   "description": "Mixed-use input apportionment post-/845",
+   "applicable_taxpayer_types": "Registered persons with mixed outputs",
+   "applicable_service_categories": "Mixed-use inputs",
+   "required_inputs": "period taxable, non-taxable, reduced, exempt values; total input paisa",
+   "preconditions": "Adj R3(2) current version by period",
+   "formula": "adjustable = taxable/(taxable+nontaxable+reduced+exempt) x total_input (paisa, half-up)",
+   "calculation_order": "After s.16/16A gates, before s.16B slice tests",
+   "exceptions": "Pre-2025-07 formula excludes reduced from denominator (versioned)",
+   "effective_start": "2025-07-10",
+   "effective_end": null,
+   "blocking_conditions": [
+    "denominator zero with input>0"
+   ],
+   "warning_conditions": [
+    "reduced-rate outputs present"
+   ],
+   "required_evidence": "Period value workings + R3(3) audit readiness",
+   "legal_source_id": "SRC-24 Adj R3 p.296 (/845 fn)",
+   "source_url": "https://sldsystempk.com/view/uploads/documents/updated_laws/THE-PUNJAB-SALES-TAX-ON-SERVICES-ACT-2012-17th-Edition-2026-2027.pdf",
+   "regression_tests": [
+    "PRA-006"
+   ],
+   "verification_status": "VERIFIED_CONTENT_C"
+  },
+  {
+   "rule_id": "PRA-WH-5A",
+   "description": "Withholding Rule 5A company shares (/846)",
+   "applicable_taxpayer_types": "Company withholding agents; active taxpayer COMPANY providers",
+   "applicable_service_categories": "Taxable services other than advertisement",
+   "required_inputs": "recipient class (telecom/banking/insurance co vs other co), provider active+company flags, tax amount",
+   "preconditions": "Provider active taxpayer company; recipient company; non-ad",
+   "formula": "telecom/banking/insurance recipient: withhold 80% of TAX amount; other company: 20%; provider deposits balance",
+   "calculation_order": "Deduct at payment; deposit per r.8 timings",
+   "exceptions": "Advertisement excluded (r.7 100%); Rule 3 threshold conflict flagged for govt recipients",
+   "effective_start": "2025-07-10",
+   "effective_end": null,
+   "blocking_conditions": [
+    "provider not company/active => 5A inapplicable"
+   ],
+   "warning_conditions": [
+    "Rule3-vs-5A govt case; /823 unknown classes"
+   ],
+   "required_evidence": "Invoice + ATL snapshot + company status evidence",
+   "legal_source_id": "SRC-24 WH rr.3/5A pp.409-410 (/846 fn)",
+   "source_url": "https://sldsystempk.com/view/uploads/documents/updated_laws/THE-PUNJAB-SALES-TAX-ON-SERVICES-ACT-2012-17th-Edition-2026-2027.pdf",
+   "regression_tests": [
+    "PRA-088",
+    "WH-03",
+    "WH-04"
+   ],
+   "verification_status": "VERIFIED_CONTENT_C (company-to-company); E for govt case"
+  },
+  {
+   "rule_id": "PRA-WH-AD-CREDIT-BAR",
+   "description": "No credit for withheld tax on advertisement services",
+   "applicable_taxpayer_types": "Registered persons",
+   "applicable_service_categories": "Advertisement services (98.02)",
+   "required_inputs": "withheld amount flagged advertisement",
+   "preconditions": "WH r.13(2)",
+   "formula": "credit = 0 regardless of deduction/deposit",
+   "calculation_order": "Provider return preparation",
+   "exceptions": "-",
+   "effective_start": "2015-01-01 (rules)",
+   "effective_end": null,
+   "blocking_conditions": [
+    "attempted ad STWH credit"
+   ],
+   "warning_conditions": [
+    "ad services to registered recipient"
+   ],
+   "required_evidence": "Invoice classification 98.02",
+   "legal_source_id": "SRC-24 WH r.13(2) p.416",
+   "source_url": "https://sldsystempk.com/view/uploads/documents/updated_laws/THE-PUNJAB-SALES-TAX-ON-SERVICES-ACT-2012-17th-Edition-2026-2027.pdf",
+   "regression_tests": [
+    "WH-24"
+   ],
+   "verification_status": "VERIFIED_CONTENT_C"
+  },
+  {
+   "rule_id": "PRA-S48-SR2",
+   "description": "Late return penalty",
+   "applicable_taxpayer_types": "Registered persons",
+   "applicable_service_categories": "Monthly returns",
+   "required_inputs": "due date, filing date",
+   "preconditions": "s.48 Table Sr.2",
+   "formula": "penalty = 10000 + 200*max(0, days_late-15) (Rs)",
+   "calculation_order": "Assessment of default",
+   "exceptions": "-",
+   "effective_start": "Current (Sr.2 ten thousand since 2016)",
+   "effective_end": null,
+   "blocking_conditions": [],
+   "warning_conditions": [
+    "filing >15 days late"
+   ],
+   "required_evidence": "Filing ack + due-date config",
+   "legal_source_id": "SRC-24 s.48 printed pp.134-135",
+   "source_url": "https://sldsystempk.com/view/uploads/documents/updated_laws/THE-PUNJAB-SALES-TAX-ON-SERVICES-ACT-2012-17th-Edition-2026-2027.pdf",
+   "regression_tests": [
+    "PRA-086"
+   ],
+   "verification_status": "VERIFIED_CONTENT_C"
+  },
+  {
+   "rule_id": "PRA-S48-SR3",
+   "description": "Late deposit penalty + 10-day proviso",
+   "applicable_taxpayer_types": "Persons liable to deposit tax",
+   "applicable_service_categories": "All",
+   "required_inputs": "tax payable, due date, payment date",
+   "preconditions": "s.48 Table Sr.3",
+   "formula": "IF paid<=10 days late: 500*days_late ELSE max(10000, 5%*tax_payable); first-time miscalculation in year: 0",
+   "calculation_order": "Default assessment",
+   "exceptions": "Sr.3(c) first-miscalculation relief",
+   "effective_start": "Current",
+   "effective_end": null,
+   "blocking_conditions": [],
+   "warning_conditions": [
+    "payment 1-10 days late (proviso)"
+   ],
+   "required_evidence": "CPR date/amount",
+   "legal_source_id": "SRC-24 s.48 printed pp.135-136",
+   "source_url": "https://sldsystempk.com/view/uploads/documents/updated_laws/THE-PUNJAB-SALES-TAX-ON-SERVICES-ACT-2012-17th-Edition-2026-2027.pdf",
+   "regression_tests": [
+    "PRA-087"
+   ],
+   "verification_status": "VERIFIED_CONTENT_C"
+  },
+  {
+   "rule_id": "PRA-S49-SURCHARGE",
+   "description": "Default surcharge inter-bank +3% p.a.",
+   "applicable_taxpayer_types": "Late payers",
+   "applicable_service_categories": "All taxes due",
+   "required_inputs": "tax_due paisa (excl penalty), due date, payment date, inter-bank rate",
+   "preconditions": "s.49(1)(a),(2)",
+   "formula": "surcharge = tax_due * (interbank+3%) * days/365; days reckoned from 16th day following due date to day before payment (s.49(2)); fraud branch 2%/month separate",
+   "calculation_order": "Default assessment",
+   "exceptions": "Tax fraud branch 2%/month",
+   "effective_start": "Current",
+   "effective_end": null,
+   "blocking_conditions": [
+    "interbank rate source/date missing"
+   ],
+   "warning_conditions": [
+    "any late payment"
+   ],
+   "required_evidence": "CPR + rate notification",
+   "legal_source_id": "SRC-24 s.49 p.152",
+   "source_url": "https://sldsystempk.com/view/uploads/documents/updated_laws/THE-PUNJAB-SALES-TAX-ON-SERVICES-ACT-2012-17th-Edition-2026-2027.pdf",
+   "regression_tests": [],
+   "verification_status": "VERIFIED_CONTENT_C (formula); F (rate fixing)"
+  },
+  {
+   "rule_id": "PRA-DUE-15-18",
+   "description": "15th deposit / 18th return (conditional)",
+   "applicable_taxpayer_types": "Registered persons where 15th prescribed",
+   "applicable_service_categories": "Monthly",
+   "required_inputs": "prescribed due-date config per period",
+   "preconditions": "Filing Rules r.11(2) applies only where due date prescribed as 15th",
+   "formula": "deposit_by = 15th; return_by = 18th of following month",
+   "calculation_order": "Compliance calendar",
+   "exceptions": "Extensions/holiday notifications override (config)",
+   "effective_start": "Current",
+   "effective_end": null,
+   "blocking_conditions": [
+    "due-date config missing"
+   ],
+   "warning_conditions": [
+    "15th falls weekend/holiday (no shift assumed)"
+   ],
+   "required_evidence": "Period notification",
+   "legal_source_id": "SRC-24 Filing r.11(2) p.281",
+   "source_url": "https://sldsystempk.com/view/uploads/documents/updated_laws/THE-PUNJAB-SALES-TAX-ON-SERVICES-ACT-2012-17th-Edition-2026-2027.pdf",
+   "regression_tests": [],
+   "verification_status": "VERIFIED_CONTENT_C conditional; G per-period"
+  },
+  {
+   "rule_id": "PRA-CAPITAL-SCHEDULE-ARITH",
+   "description": "12-instalment paisa schedule (final-residual POLICY)",
+   "applicable_taxpayer_types": "Registered persons claiming s.16CC capital input",
+   "applicable_service_categories": "Capital goods/machinery/fixed assets (16B-clean)",
+   "required_inputs": "eligible capital input paisa, start period",
+   "preconditions": "s.16CC active periods (>=2026-07 claim policy)",
+   "formula": "q=total//12, r=total%12; months1-11=q, month12=q+r",
+   "calculation_order": "Schedule creation at first claim; utilisation per period calc",
+   "exceptions": "Start/transition/disposal defaults = POLICY flags (Gap 3)",
+   "effective_start": "2026-07-01",
+   "effective_end": null,
+   "blocking_conditions": [
+    "asset barred by 16B/R5-risk without adviser confirm"
+   ],
+   "warning_conditions": [
+    "pre-2026 acquisition"
+   ],
+   "required_evidence": "Invoice/GD + asset register + 16B evidence",
+   "legal_source_id": "SRC-24 s.16CC p.101",
+   "source_url": "https://sldsystempk.com/view/uploads/documents/updated_laws/THE-PUNJAB-SALES-TAX-ON-SERVICES-ACT-2012-17th-Edition-2026-2027.pdf",
+   "regression_tests": [
+    "PRA-085",
+    "PRA-001"
+   ],
+   "verification_status": "ARITHMETIC_VERIFIED; legal defaults F"
+  },
+  {
+   "rule_id": "PRA-DIGITAL-ORIGINAL-816",
+   "description": "Original /816 collection: % of GROSS digital payment",
+   "applicable_taxpayer_types": "Collecting agents (banks/acquirers/PSOs); listed merchants",
+   "applicable_service_categories": "14 listed services (Digital CSV)",
+   "required_inputs": "gross settled amount, service serial, MCC/Raast id",
+   "preconditions": "s.14A instrument version = ORIGINAL 2026-07-02 (operative version unresolved)",
+   "formula": "collected = gross * rate% (8% most, 5% Sr6/Sr8); retain before settlement; deposit+statement by 10th",
+   "calculation_order": "Settlement matching; certificate tracker",
+   "exceptions": "Substituted version (100% of tax; clubs 50/50) unverified — do not mix",
+   "effective_start": "2026-07-02 (instrument)",
+   "effective_end": null,
+   "blocking_conditions": [
+    "substituted text not archived"
+   ],
+   "warning_conditions": [
+    "club serial 13"
+   ],
+   "required_evidence": "Settlement file + monthly certificate + CPR",
+   "legal_source_id": "SRC-24 /816/26 pp.563-566",
+   "source_url": "https://sldsystempk.com/view/uploads/documents/updated_laws/THE-PUNJAB-SALES-TAX-ON-SERVICES-ACT-2012-17th-Edition-2026-2027.pdf",
+   "regression_tests": [
+    "PRA-089"
+   ],
+   "verification_status": "VERIFIED_CONTENT_C original; F operative"
+  },
+  {
+   "rule_id": "PRA-CARRY-T1",
+   "description": "Unclaimed invoice delayed claim (Adj R2(3))",
+   "applicable_taxpayer_types": "Registered persons",
+   "applicable_service_categories": "Purchases with valid invoice",
+   "required_inputs": "invoice period, claim period, intimation record",
+   "preconditions": "Invoice <=6 tax periods old at claim (s.16)",
+   "formula": "claim allowed if claim_period in 4 succeeding periods AND intimation recorded AND age<=6",
+   "calculation_order": "Return preparation",
+   "exceptions": "T2 track separate",
+   "effective_start": "Current",
+   "effective_end": null,
+   "blocking_conditions": [
+    "no intimation record",
+    "invoice age >6 periods"
+   ],
+   "warning_conditions": [
+    "claim in 4th succeeding period"
+   ],
+   "required_evidence": "Invoice + intimation proof",
+   "legal_source_id": "SRC-24 Adj R2(3) p.296; s.16 pp.94-95",
+   "source_url": "https://sldsystempk.com/view/uploads/documents/updated_laws/THE-PUNJAB-SALES-TAX-ON-SERVICES-ACT-2012-17th-Edition-2026-2027.pdf",
+   "regression_tests": [],
+   "verification_status": "VERIFIED_CONTENT_C"
+  },
+  {
+   "rule_id": "PRA-CARRY-T2",
+   "description": "Claimed-unconsumed carry (Adj R7(2))",
+   "applicable_taxpayer_types": "Registered persons",
+   "applicable_service_categories": "All claimed input",
+   "required_inputs": "vintage period, unconsumed paisa, audit confirmation flag",
+   "preconditions": "Input claimed in period",
+   "formula": "carry <=4 months; thereafter posting BLOCKED pending audit confirmation (balance retained)",
+   "calculation_order": "Period calc pool ordering (portal G)",
+   "exceptions": "s.16C-blocked amounts enter here (composition per Gap2)",
+   "effective_start": "Current",
+   "effective_end": null,
+   "blocking_conditions": [
+    "month>4 without audit confirmation"
+   ],
+   "warning_conditions": [
+    "vintage age =4 months"
+   ],
+   "required_evidence": "Return + audit confirmation (when gated)",
+   "legal_source_id": "SRC-24 Adj R7(2) p.299",
+   "source_url": "https://sldsystempk.com/view/uploads/documents/updated_laws/THE-PUNJAB-SALES-TAX-ON-SERVICES-ACT-2012-17th-Edition-2026-2027.pdf",
+   "regression_tests": [],
+   "verification_status": "VERIFIED_CONTENT_C"
+  }
+ ],
+ "generated": "2026-12-21",
+ "note": "Only rules with sufficient evidence included; 16C/16CC interaction deliberately excluded as production default (see PRA_16C_16CC_Final_Analysis.md)."
+}
